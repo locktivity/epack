@@ -1159,11 +1159,11 @@ func TestIdentityCountsAreLeftOutAtTrust(t *testing.T) {
 	}
 }
 
-// TestNormalizedSchemasPlaceEveryValue holds the SDK's normalized schemas to
-// the reference check a collector's own schemas meet: every number and
-// true-or-false value has a kind that fits it and a topic, and every x-epack
-// keyword has a value the protocol allows.
-func TestNormalizedSchemasPlaceEveryValue(t *testing.T) {
+// TestNormalizedSchemasHaveKindsAndTopics applies the reference check's
+// rules to the SDK's normalized schemas. Every number and true-or-false
+// value needs a topic and a kind that matches its type, and every x-epack
+// keyword needs an allowed value.
+func TestNormalizedSchemasHaveKindsAndTopics(t *testing.T) {
 	for id := range normalizedFiles {
 		raw := NormalizedSchemaJSON(id)
 		var root any

@@ -84,7 +84,7 @@ Collectors gather evidence from external systems and output structured JSON.
 | COL-061 | MUST | Implement `--version` flag returning version string | `conformance`, `sdk:RunCollector` |
 | COL-062 | MUST | Capabilities include `kind`, `name`, `version`, `protocol_version` fields | `conformance`, `sdk:RunCollector` |
 | COL-063 | SHOULD | Capabilities include `description` field | `conformance`, `sdk:RunCollector` |
-| COL-064 | MUST | Implement `--describe` printing the collector manifest, with the question, a summary, and the access of each of trust, audit, and internal | `conformance`, `sdk:RunCollector` |
+| COL-064 | MUST | Implement `--describe` flag printing the collector manifest, with a question, summary, and access list for each level | `conformance`, `sdk:RunCollector` |
 
 **Capabilities format:**
 ```json
@@ -211,7 +211,7 @@ The test kit's fault matrix fails each operation on its first, a middle, and its
 | COL-098 | MUST | Write no gap, advice, warning, or failure message with a run of characters redaction hides as a possible secret | `kit:redaction` |
 | COL-099 | MUST | Name no resource, person, or account from the run in fix or choice advice | `kit:guidance` |
 | COL-100 | MUST | Read no value outside the collector's vocabularies without handling it | `kit:vocabulary` |
-| COL-115 | MUST | Give every number and boolean an `x-epack-kind` that fits it and an `x-epack-topic` on it or on a value that holds it, and give every `x-epack` keyword a value the protocol allows | `kit:reference` |
+| COL-115 | MUST | Give every number and boolean an `x-epack-kind` that matches its type and an `x-epack-topic`, on the field or on an object that contains it, and use only allowed values for `x-epack` keywords | `kit:reference` |
 
 ### 2.10 Reads
 
@@ -802,7 +802,7 @@ Name variables that hold a credential, not a path to one: a canary path printed 
 
 COL-031 sends SIGTERM at the collector's first `epack_progress` line, when it is mid-collection, or 5 seconds after start for a collector that reports no progress. It fails when SIGTERM kills the collector, which means it installed no handler, and when the collector is still running 5 seconds after the signal. COL-030 fails when any run is stopped at `--timeout`.
 
-COL-060 to COL-063 run `--version` and `--capabilities`, and COL-064 runs `--describe` and reads the levels in the manifest it prints. The capabilities of an SDK collector list the test kit suites its trace map keeps, so COL-110, COL-113, and COL-114 read them there and need no credentials: a CI run with `--secret` canaries checks them too. COL-110 fails a collector whose capabilities list no suite, which means its trace map has none or it predates them, and a suite that declares no operations or runs no scenario. COL-113 fails when no suite replays a recording, as a fresh scaffold does until the developer records the sandbox, unless a suite waives the recording with `WaiveRecording`, the sandbox it stands for, a reason, and an expiry; then it passes and its message reports the waiver, and it fails again when the waiver lapses. The kit reports a recording waiver once the suite does replay a recording. COL-114 fails a waiver with no reason, one whose expiry is not a date, and one that has lapsed. The messages name the fix: `epack sdk map` and a commit of the map, `Suite.Operations`, `collectortest.Record`, or the waiver to renew or remove.
+COL-060 to COL-063 run `--version` and `--capabilities`, and COL-064 runs `--describe` and checks the levels in the manifest. The capabilities of an SDK collector list the test kit suites its trace map keeps, so COL-110, COL-113, and COL-114 read them there and need no credentials: a CI run with `--secret` canaries checks them too. COL-110 fails a collector whose capabilities list no suite, which means its trace map has none or it predates them, and a suite that declares no operations or runs no scenario. COL-113 fails when no suite replays a recording, as a fresh scaffold does until the developer records the sandbox, unless a suite waives the recording with `WaiveRecording`, the sandbox it stands for, a reason, and an expiry; then it passes and its message reports the waiver, and it fails again when the waiver lapses. The kit reports a recording waiver once the suite does replay a recording. COL-114 fails a waiver with no reason, one whose expiry is not a date, and one that has lapsed. The messages name the fix: `epack sdk map` and a commit of the map, `Suite.Operations`, `collectortest.Record`, or the waiver to renew or remove.
 
 To achieve full conformance, components must pass all testable requirements. Skipped tests do not count as failures.
 

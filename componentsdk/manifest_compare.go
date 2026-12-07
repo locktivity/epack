@@ -5,23 +5,27 @@ import (
 	"slices"
 )
 
-// ManifestChanges is what changes in what a collector collects between two
-// versions. Each list holds fields matched by artifact and pointer, sorted
-// by artifact and then pointer. Added and Removed give the field's level
-// in the version that has it. Moved gives the level before and after.
-// Redefined gives the definition before and after, for a field whose
-// definition changed. A field's definition is its x-epack-summary, or its
-// description in a schema written before summaries. Denominators gives the count a percentage is taken of, before
-// and after, where it changed, including one recorded for the first time.
-// Deprecated lists fields deprecated in the newer version and not in the
-// older one.
+// ManifestChanges lists the differences between the fields of two versions
+// of a collector. Fields are matched by artifact and pointer, and each list
+// is sorted by artifact and then pointer.
 type ManifestChanges struct {
-	Added        []FieldChange `json:"added"`
-	Removed      []FieldChange `json:"removed"`
-	Moved        []FieldChange `json:"moved"`
-	Redefined    []FieldChange `json:"redefined"`
+	// Added and Removed set Level to the field's level in the version that
+	// has it.
+	Added   []FieldChange `json:"added"`
+	Removed []FieldChange `json:"removed"`
+	// Moved has the fields whose level changed. From and To are the levels.
+	Moved []FieldChange `json:"moved"`
+	// Redefined has the fields whose x-epack-summary changed. From and To
+	// are the old and new text. A field with no summary is compared by its
+	// description.
+	Redefined []FieldChange `json:"redefined"`
+	// Denominators has the percentages whose x-epack-denominator changed,
+	// was added, or was removed. From and To are the old and new
+	// denominator.
 	Denominators []FieldChange `json:"denominators"`
-	Deprecated   []FieldChange `json:"deprecated"`
+	// Deprecated has the fields that are deprecated only in the newer
+	// version.
+	Deprecated []FieldChange `json:"deprecated"`
 }
 
 // FieldChange is one field in ManifestChanges.
@@ -34,8 +38,7 @@ type FieldChange struct {
 	To       string `json:"to,omitempty"`
 }
 
-// lists returns every list in c, so code that treats them alike does not
-// name each one.
+// lists returns a pointer to each list in c.
 func (c *ManifestChanges) lists() []*[]FieldChange {
 	return []*[]FieldChange{&c.Added, &c.Removed, &c.Moved, &c.Redefined, &c.Denominators, &c.Deprecated}
 }
@@ -50,8 +53,8 @@ func (c ManifestChanges) Empty() bool {
 	return true
 }
 
-// CompareManifests compares what two manifests' schemas say about each
-// field. A field's label comes from the newer version where it has one.
+// CompareManifests lists the differences between the fields of older and
+// newer. A field's label is taken from newer when it has one there.
 func CompareManifests(older, newer CollectorManifest) (ManifestChanges, error) {
 	var c ManifestChanges
 	for _, list := range c.lists() {
@@ -94,8 +97,8 @@ func CompareManifests(older, newer CollectorManifest) (ManifestChanges, error) {
 	return c, nil
 }
 
-// addChanges records how a field that is in both versions differs between
-// them.
+// addChanges adds the differences in one field that both versions have. o is
+// the older version of the field and n the newer.
 func (c *ManifestChanges) addChanges(o, n ManifestField) {
 	change := FieldChange{Artifact: n.Artifact, Pointer: n.Pointer, Label: cmp.Or(n.Label, o.Label)}
 	if o.Level != n.Level {

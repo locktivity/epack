@@ -22,12 +22,13 @@ func newDescribeCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "describe <name>",
 		Short: "Show what a locked collector collects",
-		Long: `Show what the locked version of a collector collects, from the manifest
-its binary prints with --describe: the question each level answers and the
-access it needs, and every field its artifacts can hold.
+		Long: `Show what the locked version of a collector collects. The output lists
+each level with the access it needs, then every field in the collector's
+artifacts.
 
-The binary is verified against the lockfile's digest before it runs, as for
-'epack collector run', and runs with no config and no secrets.
+This runs the collector binary with --describe. The binary is verified
+against the lockfile digest first, the same way 'epack collector run' does
+it, and it gets no config and no secrets.
 
 Examples:
   epack collector describe okta
@@ -52,7 +53,7 @@ Examples:
 			}
 			m, err := componentsdk.ReadManifest(raw)
 			if err != nil {
-				return fmt.Errorf("collector %q printed no manifest; it may be built on an epack SDK older than --describe: %w", args[0], err)
+				return fmt.Errorf("collector %q did not print a manifest (its SDK version may not support --describe): %w", args[0], err)
 			}
 			fields, err := m.Fields(componentsdk.Level(level))
 			if err != nil {
@@ -65,7 +66,7 @@ Examples:
 		},
 	}
 	cmd.Flags().StringVarP(&configPath, "config", "c", "epack.yaml", "path to epack config file")
-	cmd.Flags().StringVar(&level, "level", "", "list only the fields a run at this level collects: trust, audit, or internal")
+	cmd.Flags().StringVar(&level, "level", "", "only list the fields collected at this level (trust, audit, or internal)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print the levels and fields as JSON")
 	return cmd
 }

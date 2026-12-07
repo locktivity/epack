@@ -9,38 +9,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### NEW FEATURES
 
-- A collector says what it collects without running. `--describe` prints
-  its manifest, `evidencepack/collector-manifest@v1`: the schemas of every
-  artifact it can write, its config schema, and for each level the question
-  it answers, what its output holds, and the access it adds, from the new
-  `CollectorSpec.Levels`. The scaffolded release workflow attaches it as
-  `<binary>.manifest.json` and lists it in `checksums.txt`, and
-  `epack collector describe <name> [--level L] [--json]` prints it for the
-  locked version
-- New schema keywords describe each field: `x-epack-kind`,
-  `x-epack-topic` (eight topics, or `context` for a field no reviewer
-  judges, inherited by the fields under it), `x-epack-source`,
-  `x-epack-on` and `x-epack-off`, `x-epack-personal`, and `x-epack-empty`.
-  `x-epack-goal` takes `zero` on a count or percentage of something that
-  should not exist, and `later` or `earlier` on a date. The SDK's
-  normalized schemas carry a kind and a topic for every number and
-  true-or-false value
-- The test kit's `reference` check (COL-115) requires a kind that fits
-  and a topic on each number and true-or-false value a collector writes,
-  and reports an `x-epack` keyword with a value the protocol does not
-  allow. Conformance runs `--describe` and requires levels (COL-064)
-- `componentsdk.CompareManifests` lists the fields added, removed, moved
-  between levels, redefined, deprecated, or given another denominator
-  between two versions, tested against the cases in
-  `componentsdk/testdata/manifests`, and `epack-collector-diff` reports
-  them as "What it collects" from the build files of the two runs
+- Collectors built on the SDK accept `--describe`. It prints the
+  collector's manifest, `evidencepack/collector-manifest@v1`, without
+  running a collection. The manifest has the JSON Schema of each artifact
+  the collector can write, its config schema, and a description of each
+  level
+- `CollectorSpec.Levels` describes the trust, audit and internal levels.
+  Each one has a question, a summary of its output, and the access it
+  needs in addition to the level below
+- The scaffolded release workflow attaches the manifest to each release as
+  `<binary>.manifest.json` and adds it to `checksums.txt`
+- `epack collector describe <name> [--level L] [--json]` prints the
+  manifest of the locked version
+- Schemas can describe a field with new keywords: `x-epack-kind`,
+  `x-epack-topic`, `x-epack-source`, `x-epack-on`, `x-epack-off`,
+  `x-epack-personal` and `x-epack-empty`. A topic also applies to the
+  fields under it. The topic `context` is for fields that are not
+  reviewed, such as identifiers and timestamps
+- `x-epack-goal` accepts `zero` on a count or percentage that should be 0,
+  and `later` or `earlier` on a date
+- Every number and true-or-false value in the SDK's normalized schemas has
+  a kind and a topic
+- The test kit has a `reference` check (COL-115). It fails when a number
+  or true-or-false value the collector writes has no topic, no kind, or a
+  kind that does not match its type. It also fails when an `x-epack`
+  keyword has a value that is not allowed
+- Conformance runs `--describe` and fails when the manifest has no levels
+  (COL-064)
+- `componentsdk.CompareManifests` compares two manifests. It lists the
+  fields that were added, removed, moved to another level, redefined or
+  deprecated, and the percentages whose denominator changed. It is tested
+  against the cases in `componentsdk/testdata/manifests`
+- `epack-collector-diff` reports the same list as "What it collects". It
+  compares the schemas in the build files of the two runs
 
 ### UPGRADE NOTES
 
-- A collector moving to this version gives its numbers and true-or-false
-  values a kind and a topic, adds `docs/schema/levels.json`, sets
-  `CollectorSpec.Levels`, and adds the `--describe` step to its release
-  workflow before `checksums.txt` is written
+- A collector that moves to this version fails the test kit's `reference`
+  check until each number and true-or-false value in its schema has an
+  `x-epack-kind` and an `x-epack-topic`
+- It fails conformance until it has a `docs/schema/levels.json` and sets
+  `CollectorSpec.Levels` to it
+- Its release workflow needs the `--describe` step from the scaffold,
+  before the step that writes `checksums.txt`
 
 ## [0.13.0] - 2026-11-14
 

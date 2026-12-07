@@ -12,27 +12,26 @@ import (
 	"github.com/locktivity/epack/internal/jsonpointer"
 )
 
-// Kinds lists the values x-epack-kind can name. On a list or an object
-// keyed by name, the kind sits on the item's or the member's schema.
+// Kinds lists the allowed values of x-epack-kind. For a list or an object
+// keyed by name, the keyword goes on the item or member schema.
 var Kinds = []string{"count", "percent", "status", "date", "identifier", "enum", "text"}
 
-// Topics lists the values x-epack-topic can name: the eight areas a
-// reviewer judges a field under, and ContextTopic.
+// Topics lists the allowed values of x-epack-topic other than ContextTopic.
 var Topics = []string{
 	"identity_access", "data_protection", "logging_monitoring", "vulnerability_management",
 	"change_management", "network_security", "backup_recovery", "configuration",
 }
 
-// ContextTopic is the topic of a field no reviewer judges, such as an
-// identifier, a timestamp, or a note on how the collection went.
+// ContextTopic is the topic for a field that is not reviewed, such as an
+// identifier, a timestamp, or a note about the collection run.
 const ContextTopic = "context"
 
-// FieldReference is what a schema says about one field, as Fields names
-// fields. Level is the highest x-epack-level on the field or on any value
-// that holds it, and Topic the nearest x-epack-topic on the field or on a
-// value that holds it. The rest are the field's own keywords. Kind is read
-// from the item or member schema of a list or keyed object when the field
-// has none of its own.
+// FieldReference has the x-epack keywords of one field. Pointer names the
+// field the same way Fields does. Level is the highest x-epack-level on the
+// field or on any object that contains it. Topic is the nearest
+// x-epack-topic, on the field or above it. For a list or keyed object with
+// no kind of its own, Kind comes from the item or member schema. The other
+// values are the field's own keywords.
 type FieldReference struct {
 	Pointer     string   `json:"pointer"`
 	Level       string   `json:"level"`
@@ -55,15 +54,15 @@ type FieldReference struct {
 	Types       []string `json:"types,omitempty"`
 }
 
-// Measured reports whether the field holds a number or a true-or-false
-// value, which the labels and reference checks cover.
+// Measured reports whether the field is a number or a true-or-false value.
+// The labels and reference checks apply only to those.
 func (f FieldReference) Measured() bool {
 	return !slices.Contains(f.Types, "array") && !slices.Contains(f.Types, "object") &&
 		(slices.Contains(f.Types, "number") || slices.Contains(f.Types, "integer") || slices.Contains(f.Types, "boolean"))
 }
 
-// References lists every field the schema allows, in the order Fields
-// gives, with what the schema says about each.
+// References returns a FieldReference for every field in the schema, in the
+// same order as Fields.
 func References(s *Schema) []FieldReference {
 	var out []FieldReference
 	seen := map[string]bool{}
@@ -127,8 +126,9 @@ func (s *Schema) reference(v view, pointer string, rank int, topic string, depre
 	return f
 }
 
-// memberKind is the x-epack-kind of a list's items or of the members of an
-// object keyed by name, or "".
+// memberKind returns the x-epack-kind on the item schema of a list, or on
+// the member schema of an object keyed by name. It returns "" when there is
+// none.
 func (s *Schema) memberKind(v view) string {
 	if item := s.item(v, 0); len(item) > 0 {
 		return item.text("x-epack-kind")
@@ -142,12 +142,19 @@ func (s *Schema) memberKind(v view) string {
 	return members.text("x-epack-kind")
 }
 
-// ReferenceProblems reports each x-epack keyword in the schema document
-// whose value the protocol does not allow: a kind or topic outside Kinds
-// and Topics, a source that is not an https URL, a state wording or empty
-// note that is not text, a personal mark that is not true, and a goal on a
-// date that is not later or earlier. It reads the document as written, so
-// it also reports keywords in definitions no artifact reaches.
+// ReferenceProblems reports each x-epack keyword in a schema document that
+// has a value that is not allowed:
+//
+//   - an x-epack-kind that is not in Kinds
+//   - an x-epack-topic that is not in Topics and is not ContextTopic
+//   - an x-epack-source that is not an https URL
+//   - an x-epack-on, x-epack-off, or x-epack-empty that is not text
+//   - an x-epack-personal that is not true
+//   - an x-epack-goal other than later or earlier on a date, or one of
+//     those two on a field that is not a date
+//
+// It checks the whole document, including definitions that no artifact
+// uses.
 func ReferenceProblems(root any) []string {
 	var out []string
 	var walk func(node any, at string)
@@ -224,9 +231,9 @@ func dateGoalProblem(goal any) string {
 	return fmt.Sprintf("x-epack-goal %s on a date, want later or earlier", show(goal))
 }
 
-// MeasuredProblem reports what a measured value's schema lacks or gets
-// wrong for the reference check: no kind, a kind that does not fit the
-// value, no topic, or state wording on a value that is not true or false.
+// MeasuredProblem returns the reference check's problems with one measured
+// value. The value needs a topic and a kind that matches its type, and only
+// a true-or-false value can have x-epack-on or x-epack-off.
 func MeasuredProblem(m Measured) []string {
 	var out []string
 	switch {
@@ -235,10 +242,10 @@ func MeasuredProblem(m Measured) []string {
 	case m.Boolean && m.Kind != "status":
 		out = append(out, fmt.Sprintf("x-epack-kind %s on a true-or-false value, want status", m.Kind))
 	case !m.Boolean && m.Kind == "status":
-		out = append(out, "x-epack-kind status on a number, want status only on a true-or-false value")
+		out = append(out, "x-epack-kind status on a number, want a kind for numbers such as count or percent")
 	}
 	if m.Topic == "" {
-		out = append(out, "no x-epack-topic on the value or on any value that holds it")
+		out = append(out, "no x-epack-topic on the value or on an object that contains it")
 	}
 	if !m.Boolean && (m.On != "" || m.Off != "") {
 		out = append(out, "x-epack-on or x-epack-off on a value that is not true or false")

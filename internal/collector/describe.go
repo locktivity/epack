@@ -12,14 +12,13 @@ import (
 	"github.com/locktivity/epack/internal/platform"
 )
 
-// describeTimeout bounds a --describe run, which reads nothing from the
-// network.
+// describeTimeout is the time limit for a --describe run, which makes no
+// network calls.
 const describeTimeout = 30 * time.Second
 
-// Describe runs the named collector's locked binary with --describe and
-// returns the manifest it prints. The binary is resolved and verified
-// against the lockfile's digest as a collection run's is, and runs with no
-// config and no secrets.
+// Describe runs the locked binary of the named collector with --describe
+// and returns what it prints. The binary is verified the same way as for a
+// collection run, and it gets no config and no secrets.
 func (r *Runner) Describe(ctx context.Context, cfg *config.JobConfig, name string, opts RunOptions) ([]byte, error) {
 	cc, ok := cfg.Collectors[name]
 	if !ok {

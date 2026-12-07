@@ -26,7 +26,7 @@ var Requirements = []Requirement{
 	{ID: "COL-061", Level: LevelMust, Description: "Implement --version flag returning version string", Types: []componenttypes.ComponentKind{componenttypes.KindCollector}},
 	{ID: "COL-062", Level: LevelMust, Description: "Capabilities include kind, name, version, protocol_version fields", Types: []componenttypes.ComponentKind{componenttypes.KindCollector}},
 	{ID: "COL-063", Level: LevelShould, Description: "Capabilities include description field", Types: []componenttypes.ComponentKind{componenttypes.KindCollector}},
-	{ID: "COL-064", Level: LevelMust, Description: "Implement --describe printing the collector manifest, with the question, summary, and access of each level", Types: []componenttypes.ComponentKind{componenttypes.KindCollector}},
+	{ID: "COL-064", Level: LevelMust, Description: "Implement --describe flag printing the collector manifest, with a question, summary, and access list for each level", Types: []componenttypes.ComponentKind{componenttypes.KindCollector}},
 	{ID: "COL-001", Level: LevelMust, Description: "Output valid JSON to stdout", Types: []componenttypes.ComponentKind{componenttypes.KindCollector}},
 	{ID: "COL-002", Level: LevelShould, Description: "Output uses protocol envelope format with protocol_version and data fields", Types: []componenttypes.ComponentKind{componenttypes.KindCollector}},
 	{ID: "COL-003", Level: LevelMay, Description: "Output plain JSON without envelope", Types: []componenttypes.ComponentKind{componenttypes.KindCollector}},

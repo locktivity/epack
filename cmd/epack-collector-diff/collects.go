@@ -8,10 +8,9 @@ import (
 	"github.com/locktivity/epack/componentsdk"
 )
 
-// buildSchemas returns the schemas the collector build file carries, from
-// the first scenario in key order that has one, or nil when none does. A
-// build file describes the build rather than the run, so every scenario's
-// is the same.
+// buildSchemas returns the schemas in the tree's collector build file, or
+// nil when no scenario has one. It reads the first scenario that has one,
+// because the build file is the same for every scenario of a build.
 func (t *tree) buildSchemas(other *tree) map[string]json.RawMessage {
 	for _, k := range sortedKeys(t.scenarios) {
 		sc := t.scenarios[k]
@@ -28,9 +27,9 @@ func (t *tree) buildSchemas(other *tree) map[string]json.RawMessage {
 	return nil
 }
 
-// compareCollects compares the schemas the two trees' build files carry,
-// as a release's manifests would be compared. It returns nil when either
-// tree has none, which a collector built before build files does not.
+// compareCollects compares the schemas in the two trees' build files with
+// componentsdk.CompareManifests. It returns nil when either tree has no
+// build file with schemas.
 func compareCollects(base, head *tree) (*componentsdk.ManifestChanges, error) {
 	b, h := base.buildSchemas(head), head.buildSchemas(base)
 	if b == nil || h == nil {
@@ -43,13 +42,13 @@ func compareCollects(base, head *tree) (*componentsdk.ManifestChanges, error) {
 	return &c, nil
 }
 
-// renderCollects writes the "What it collects" section: a sentence of
-// counts and a table of at most maxRows fields.
+// renderCollects returns the "What it collects" section. It has a sentence
+// that counts the changes and a table of at most maxRows fields.
 func renderCollects(c *componentsdk.ManifestChanges, maxRows int) string {
 	var b strings.Builder
 	b.WriteString("\n#### What it collects\n\n")
 	if c.Empty() {
-		b.WriteString("No field was added, removed, moved between levels, or redefined.\n")
+		b.WriteString("No fields changed between the base and the head.\n")
 		return b.String()
 	}
 	b.WriteString(collectsSummary(c) + "\n")

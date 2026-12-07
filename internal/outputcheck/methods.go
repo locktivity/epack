@@ -21,9 +21,9 @@ type Measured struct {
 	// Boolean is true for a true-or-false value, and for a null whose schema
 	// allows a boolean and no number.
 	Boolean bool
-	// Kind is the value's x-epack-kind, and On and Off its x-epack-on and
-	// x-epack-off. Topic is the nearest x-epack-topic on the value or on a
-	// value that holds it.
+	// Kind, On, and Off are the value's x-epack-kind, x-epack-on, and
+	// x-epack-off. Topic is the nearest x-epack-topic, on the value or on an
+	// object that contains it.
 	Kind  string
 	Topic string
 	On    string

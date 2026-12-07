@@ -79,11 +79,10 @@ type CollectorSpec struct {
 	// config.
 	ConfigSchema []byte
 
-	// Levels says, for each of trust, audit, and internal, the question the
-	// level answers, what its output holds, and the access it adds to the
-	// level below, as a JSON object of LevelReference values, such as the
-	// collector's docs/schema/levels.json embedded with go:embed. The
-	// manifest carries it, and the test kit's reference check requires it.
+	// Levels describes the trust, audit, and internal levels. It is a JSON
+	// object with a LevelReference for each one, usually the collector's
+	// docs/schema/levels.json embedded with go:embed. --describe prints it
+	// in the manifest, and conformance requires it (COL-064).
 	Levels []byte
 
 	// Writes lists the schema IDs of the artifacts the collector can write,

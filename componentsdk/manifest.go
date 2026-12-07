@@ -15,49 +15,48 @@ import (
 	"github.com/locktivity/epack/internal/outputcheck"
 )
 
-// ManifestSchema is the schema of the manifest --describe prints and each
-// release attaches as <binary>.manifest.json.
+// ManifestSchema is the schema ID of the manifest that --describe prints.
 const ManifestSchema = "evidencepack/collector-manifest@v1"
 
-// CollectorManifest says what a collector build collects, without running
-// it: every field its artifacts can hold, with the x-epack keywords that
-// describe each, the question each level answers and the access it needs,
-// and the config it takes. It names no secret. A release attaches it beside
-// the binaries, so a reader can learn what a version collects before
-// running it, and compare two versions.
+// CollectorManifest describes what a collector can collect. A collector
+// prints it when run with --describe, and each release includes it as
+// <binary>.manifest.json, so two versions can be compared without running
+// either. It never contains a secret.
 type CollectorManifest struct {
 	Schema    string          `json:"schema"`
 	Collector ResultCollector `json:"collector"`
 	// Description is CollectorSpec.Description.
 	Description     string `json:"description,omitempty"`
 	ProtocolVersion int    `json:"protocol_version"`
-	// Levels is CollectorSpec.Levels. It is absent for a collector that
-	// gives none.
+	// Levels is CollectorSpec.Levels. It is absent when the spec sets none.
 	Levels json.RawMessage `json:"levels,omitempty"`
-	// Settings is CollectorSpec.ConfigSchema, the config the collector
-	// takes. It is absent for a collector that gives none.
+	// Settings is CollectorSpec.ConfigSchema. It is absent when the spec
+	// sets none.
 	Settings json.RawMessage `json:"settings,omitempty"`
-	// Schemas holds the schemas of everything the collector can write,
-	// keyed by artifact path or schema ID as CollectorSpec gives them: the
-	// collector's own, and the SDK's schema for each normalized type it
-	// writes, with its methods.
+	// Schemas has the JSON Schema of every artifact the collector can
+	// write. The keys are the same as in CollectorSpec.Schemas, an artifact
+	// path or a schema ID. The SDK's schema is included for each normalized
+	// type in Writes, with the collector's methods.
 	Schemas map[string]json.RawMessage `json:"schemas"`
 	// Writes is CollectorSpec.Writes, sorted.
 	Writes []string `json:"writes,omitempty"`
 }
 
-// LevelReference is what one collection level answers and needs, as
-// CollectorSpec.Levels gives it for each of trust, audit, and internal.
-// Access lists the permissions, scopes, or roles the level adds to the
-// level below it, so trust lists all a trust run needs.
+// LevelReference describes one collection level in CollectorSpec.Levels.
+// Question is the question the level is for, such as "Do they pass?".
+// Summary is one or two sentences on what the level's output contains.
+// Access lists the permissions, scopes, or roles the level needs in
+// addition to the level below it, so trust lists everything a trust run
+// needs.
 type LevelReference struct {
 	Question string   `json:"question"`
 	Summary  string   `json:"summary"`
 	Access   []string `json:"access"`
 }
 
-// ParseLevels reads CollectorSpec.Levels: a JSON object with a
-// LevelReference for each of trust, audit, and internal, and nothing else.
+// ParseLevels decodes CollectorSpec.Levels. It returns an error unless the
+// JSON has exactly trust, audit, and internal, and each has a question, a
+// summary, and an access list.
 func ParseLevels(raw []byte) (map[Level]LevelReference, error) {
 	var levels map[Level]LevelReference
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -82,7 +81,7 @@ func ParseLevels(raw []byte) (map[Level]LevelReference, error) {
 		case strings.TrimSpace(l.Summary) == "":
 			problems = append(problems, fmt.Sprintf("%s has no summary", name))
 		case l.Access == nil:
-			problems = append(problems, fmt.Sprintf("%s has no access list; give [] when the level needs nothing more", name))
+			problems = append(problems, fmt.Sprintf("%s has no access list (use [] when the level needs nothing more)", name))
 		}
 		if slices.ContainsFunc(l.Access, func(a string) bool { return strings.TrimSpace(a) == "" }) {
 			problems = append(problems, fmt.Sprintf("%s lists an empty access entry", name))
@@ -95,9 +94,9 @@ func ParseLevels(raw []byte) (map[Level]LevelReference, error) {
 	return levels, nil
 }
 
-// NewManifest builds the manifest for the spec. It fails when a schema is
-// not a JSON Schema the SDK can compile, when an x-epack keyword has a
-// value the protocol does not allow, or when Levels does not parse.
+// NewManifest builds the manifest for spec. It returns an error when a
+// schema does not compile, when an x-epack keyword has a value that is not
+// allowed, or when Levels does not parse.
 func NewManifest(spec CollectorSpec) (CollectorManifest, error) {
 	m := CollectorManifest{
 		Schema:          ManifestSchema,
@@ -172,17 +171,16 @@ func compactJSON(raw []byte) json.RawMessage {
 	return buf.Bytes()
 }
 
-// ManifestField is one field a manifest's schemas allow, with the artifact
-// path or schema ID its schema is keyed by.
+// ManifestField is one field from a manifest's schemas. Artifact is the key
+// of the schema it is in.
 type ManifestField struct {
 	Artifact string `json:"artifact"`
 	outputcheck.FieldReference
 }
 
-// Fields lists every field the manifest's schemas allow, by artifact and
-// then in the order outputcheck.Fields gives, with what the schema says
-// about each. A field marked for a level above level is left out; level ""
-// keeps every field.
+// Fields lists the fields in the manifest's schemas, one schema after
+// another in key order. It leaves out fields marked for a level above
+// level. An empty level keeps every field.
 func (m CollectorManifest) Fields(level Level) ([]ManifestField, error) {
 	if level == "" {
 		level = LevelInternal
@@ -205,8 +203,8 @@ func (m CollectorManifest) Fields(level Level) ([]ManifestField, error) {
 	return out, nil
 }
 
-// ReadManifest decodes a manifest, such as a release's
-// <binary>.manifest.json.
+// ReadManifest decodes a manifest, such as the <binary>.manifest.json of a
+// release, and checks its schema ID.
 func ReadManifest(raw []byte) (CollectorManifest, error) {
 	var m CollectorManifest
 	if err := json.Unmarshal(raw, &m); err != nil {

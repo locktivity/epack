@@ -79,7 +79,7 @@ func TestReferencesInheritLevelsAndTopics(t *testing.T) {
 	}
 }
 
-func TestReferenceProblemsReportValuesTheProtocolDoesNotAllow(t *testing.T) {
+func TestReferenceProblemsReportValuesThatAreNotAllowed(t *testing.T) {
 	var root any
 	raw := `{"properties": {
 	  "a": {"x-epack-kind": "number"},
@@ -113,7 +113,7 @@ func TestReferenceProblemsReportValuesTheProtocolDoesNotAllow(t *testing.T) {
 	}
 }
 
-func TestMeasuredValuesCarryKindAndInheritedTopic(t *testing.T) {
+func TestMeasuredValuesHaveKindAndInheritedTopic(t *testing.T) {
 	s := mustCompile(t, referenceSchema)
 	doc := map[string]any{"users": map[string]any{"total": 2.0, "mfa_pct": 50.0, "rows": []any{map[string]any{"mfa": true}}}}
 	got := map[string]Measured{}
@@ -136,7 +136,7 @@ func TestMeasuredValuesCarryKindAndInheritedTopic(t *testing.T) {
 	if p := GoalProblem(Measured{Goal: "zero", Rounding: "floor"}); !strings.Contains(p, "disagrees") {
 		t.Errorf("zero over a floor rounding: %q", p)
 	}
-	if p := strings.Join(MeasuredProblem(Measured{Kind: "status", Topic: "context", On: "x"}), "; "); !strings.Contains(p, "status only on a true-or-false") || !strings.Contains(p, "x-epack-on or x-epack-off") {
+	if p := strings.Join(MeasuredProblem(Measured{Kind: "status", Topic: "context", On: "x"}), "; "); !strings.Contains(p, "x-epack-kind status on a number") || !strings.Contains(p, "x-epack-on or x-epack-off") {
 		t.Errorf("problems = %s", p)
 	}
 }

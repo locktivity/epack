@@ -6,18 +6,15 @@ import (
 	"github.com/locktivity/epack/internal/outputcheck"
 )
 
-// The reference check requires what the collector's manifest needs to
-// describe each value without a run. Each number and true-or-false value
-// the clean scenario writes needs an x-epack-kind that fits it and an
-// x-epack-topic on the value or on a value that holds it. The check also
-// reports an x-epack keyword whose value the protocol does not allow
-// anywhere in a schema the collector's artifacts are checked against. The
-// SDK's normalized schemas carry kinds and topics for every value, so a
-// normalized artifact needs nothing from the collector. Conformance checks
-// the levels the manifest carries, since --describe prints them.
+// The reference check covers the x-epack-kind and x-epack-topic keywords.
+// Each number and true-or-false value the clean scenario writes needs a kind
+// that matches its type. It also needs a topic, either its own or one on an
+// object that contains it. The check also fails when any x-epack keyword in
+// the collector's schemas has a value that is not allowed. The SDK's
+// normalized schemas already have kinds and topics, so a normalized artifact
+// needs no changes. Conformance checks the manifest's levels (COL-064).
 
-// maxReferenceFields is the most fields one artifact's report names for one
-// problem.
+// maxReferenceFields is the most fields one violation names.
 const maxReferenceFields = 5
 
 func (k *kit) checkReference() {
@@ -62,8 +59,8 @@ func (k *kit) checkReferenceValues() {
 			}
 		}
 		for _, p := range sortedKeys(fieldsWith) {
-			k.violate("reference", path, "%s: %s for %s. Give each number a kind of count, percent, or another the protocol "+
-				"lists, each true-or-false value the kind status, and each value a topic, or context where no reviewer judges it",
+			k.violate("reference", path, "%s: %s for %s. A number needs a kind such as count or percent, and a true-or-false "+
+				"value needs the kind status. Both need a topic. Use the topic context for a value that is not reviewed",
 				path, p, firstFew(sortedKeys(fieldsWith[p]), maxReferenceFields, ", "))
 		}
 	}

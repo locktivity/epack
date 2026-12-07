@@ -41,7 +41,7 @@ func manifestSpec() CollectorSpec {
 	}
 }
 
-func TestDescribePrintsAManifestItsSchemaAccepts(t *testing.T) {
+func TestDescribePrintsAManifestThatMatchesItsSchema(t *testing.T) {
 	var out, errOut bytes.Buffer
 	if code := writeCollectorManifest(&out, &errOut, manifestSpec()); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
@@ -102,7 +102,7 @@ func TestManifestFieldsLeaveOutFieldsAboveALevel(t *testing.T) {
 	}
 }
 
-func TestNewManifestRefusesWhatTheProtocolDoesNotAllow(t *testing.T) {
+func TestNewManifestRejectsBadKeywordsAndLevels(t *testing.T) {
 	spec := manifestSpec()
 	spec.Schemas = map[string][]byte{"artifacts/demo.json": []byte(`{"type": "object", "properties": {"a": {"type": "integer", "x-epack-kind": "number"}}}`)}
 	spec.Levels = []byte(`{"trust": {"question": "Do they pass?", "summary": "Counts.", "access": []}}`)
@@ -121,7 +121,7 @@ func TestNewManifestRefusesWhatTheProtocolDoesNotAllow(t *testing.T) {
 	}
 }
 
-func TestParseLevelsWantsEachLevelAndNothingElse(t *testing.T) {
+func TestParseLevelsRequiresExactlyTheThreeLevels(t *testing.T) {
 	cases := map[string]string{
 		`{"trust": {"question": "q", "summary": "s", "access": []}, "audit": {"question": "q", "summary": "s", "access": []}, "internal": {"question": "q", "summary": "s", "access": []}, "extra": {"question": "q", "summary": "s", "access": []}}`: `"extra" is not a level`,
 		`{"trust": {"question": "", "summary": "s", "access": []}, "audit": {"question": "q", "summary": "s", "access": []}, "internal": {"question": "q", "summary": "s", "access": []}}`:                                                            "trust has no question",
@@ -138,9 +138,10 @@ func TestParseLevelsWantsEachLevelAndNothingElse(t *testing.T) {
 	}
 }
 
-// TestManifestComparisonsMatchTheirFixtures compares each case's older and
-// newer manifests under testdata/manifests with its changes.json. The app
-// and the registry test their comparisons against copies of these cases.
+// TestManifestComparisonsMatchTheirFixtures compares older.json with
+// newer.json in each case under testdata/manifests and expects
+// changes.json. The cases are plain JSON, so another implementation of the
+// comparison can be tested against them too.
 func TestManifestComparisonsMatchTheirFixtures(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("testdata", "manifests", "*"))
 	if err != nil || len(dirs) == 0 {

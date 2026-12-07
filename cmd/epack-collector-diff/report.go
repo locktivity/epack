@@ -23,9 +23,9 @@ type report struct {
 	ControlsCompared bool             `json:"controls_compared"`
 	Profile          *profileInfo     `json:"profile,omitempty"`
 	Scenarios        []scenarioReport `json:"scenarios"`
-	// Collects compares the schemas each tree's build file carries: the
-	// fields added, removed, moved between levels, or redefined. It is
-	// absent when either tree has no build file with schemas.
+	// Collects lists the fields that differ between the schemas in the two
+	// trees' build files. It is nil when either tree has no build file with
+	// schemas.
 	Collects *componentsdk.ManifestChanges `json:"collects,omitempty"`
 }
 
@@ -122,8 +122,8 @@ func renderMarkdown(r *report, maxRows int) string {
 }
 
 // writeTable writes header and the first maxRows rows. When it leaves rows
-// out, it adds a line with how many it showed. noun is the plural for what
-// a row is. It writes nothing when there are no rows.
+// out, it adds a line with how many it showed, using noun as the plural
+// word for a row. It writes nothing when there are no rows.
 func writeTable(b *strings.Builder, header string, rows []string, maxRows int, noun string) {
 	shown := rows[:min(len(rows), maxRows)]
 	if len(shown) == 0 {

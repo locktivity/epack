@@ -108,8 +108,8 @@ func (r *Runner) testCollectorCapabilities(ctx context.Context) {
 	r.testCollectorDescribe(ctx)
 }
 
-// testCollectorDescribe checks --describe (COL-064): one manifest, with a
-// question, a summary, and an access list for each level.
+// testCollectorDescribe checks COL-064. --describe must print a manifest
+// that has a question, a summary, and an access list for each level.
 func (r *Runner) testCollectorDescribe(ctx context.Context) {
 	result := r.exec(ctx, []string{"--describe"}, nil, nil)
 	var manifest struct {
@@ -122,7 +122,7 @@ func (r *Runner) testCollectorDescribe(ctx context.Context) {
 	case json.Unmarshal(result.Stdout, &manifest) != nil || manifest.Schema != componentsdk.ManifestSchema:
 		r.fail("COL-064", "--describe did not print one JSON object with the schema "+componentsdk.ManifestSchema)
 	case len(manifest.Levels) == 0 || string(manifest.Levels) == "null":
-		r.fail("COL-064", "the manifest has no levels; set CollectorSpec.Levels to the collector's docs/schema/levels.json")
+		r.fail("COL-064", "the manifest has no levels. Set CollectorSpec.Levels to the collector's docs/schema/levels.json")
 	default:
 		if _, err := componentsdk.ParseLevels(manifest.Levels); err != nil {
 			r.fail("COL-064", err.Error())
