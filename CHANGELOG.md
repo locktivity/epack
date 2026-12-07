@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### NEW FEATURES
+
+- A collector says what it collects without running. `--describe` prints
+  its manifest, `evidencepack/collector-manifest@v1`: the schemas of every
+  artifact it can write, its config schema, and for each level the question
+  it answers, what its output holds, and the access it adds, from the new
+  `CollectorSpec.Levels`. The scaffolded release workflow attaches it as
+  `<binary>.manifest.json` and lists it in `checksums.txt`, and
+  `epack collector describe <name> [--level L] [--json]` prints it for the
+  locked version
+- New schema keywords describe each field: `x-epack-kind`,
+  `x-epack-topic` (eight topics, or `context` for a field no reviewer
+  judges, inherited by the fields under it), `x-epack-source`,
+  `x-epack-on` and `x-epack-off`, `x-epack-personal`, and `x-epack-empty`.
+  `x-epack-goal` takes `zero` on a count or percentage of something that
+  should not exist, and `later` or `earlier` on a date. The SDK's
+  normalized schemas carry a kind and a topic for every number and
+  true-or-false value
+- The test kit's `reference` check (COL-115) requires a kind that fits
+  and a topic on each number and true-or-false value a collector writes,
+  and reports an `x-epack` keyword with a value the protocol does not
+  allow. Conformance runs `--describe` and requires levels (COL-064)
+- `componentsdk.CompareManifests` lists the fields added, removed, moved
+  between levels, redefined, deprecated, or given another denominator
+  between two versions, tested against the cases in
+  `componentsdk/testdata/manifests`, and `epack-collector-diff` reports
+  them as "What it collects" from the build files of the two runs
+
+### UPGRADE NOTES
+
+- A collector moving to this version gives its numbers and true-or-false
+  values a kind and a topic, adds `docs/schema/levels.json`, sets
+  `CollectorSpec.Levels`, and adds the `--describe` step to its release
+  workflow before `checksums.txt` is written
+
 ## [0.13.0] - 2026-11-14
 
 ### NEW FEATURES

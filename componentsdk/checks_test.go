@@ -950,7 +950,8 @@ func TestNormalizedSchemasLabelEveryField(t *testing.T) {
 				}
 				rounding, _ := first(v, "x-epack-rounding").(string)
 				boolean := slices.Contains(types, "boolean") && !slices.Contains(types, "number") && !slices.Contains(types, "integer")
-				if problem := outputcheck.GoalProblem(outputcheck.Measured{Goal: first(v, "x-epack-goal"), Rounding: rounding, Boolean: boolean}); problem != "" {
+				kind, _ := first(v, "x-epack-kind").(string)
+				if problem := outputcheck.GoalProblem(outputcheck.Measured{Goal: first(v, "x-epack-goal"), Rounding: rounding, Boolean: boolean, Kind: kind}); problem != "" {
 					t.Errorf("%s %s: %s", id, path, problem)
 				}
 			}
@@ -1155,5 +1156,35 @@ func TestIdentityCountsAreLeftOutAtTrust(t *testing.T) {
 	got := outputcheck.Check(s, "a.json", none, nil, "trust")
 	if len(got) != 1 || got[0].Check != outputcheck.CheckPopulation || got[0].Pointer != "/privileged_access/privileged_mfa_coverage_pct" {
 		t.Errorf("a tenant with no privileged users at trust: %+v, want one population finding", got)
+	}
+}
+
+// TestNormalizedSchemasPlaceEveryValue holds the SDK's normalized schemas to
+// the reference check a collector's own schemas meet: every number and
+// true-or-false value has a kind that fits it and a topic, and every x-epack
+// keyword has a value the protocol allows.
+func TestNormalizedSchemasPlaceEveryValue(t *testing.T) {
+	for id := range normalizedFiles {
+		raw := NormalizedSchemaJSON(id)
+		var root any
+		if err := json.Unmarshal(raw, &root); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range outputcheck.ReferenceProblems(root) {
+			t.Errorf("%s %s", id, p)
+		}
+		s, err := outputcheck.Compile(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range outputcheck.References(s) {
+			if !f.Measured() {
+				continue
+			}
+			boolean := slices.Contains(f.Types, "boolean") && !slices.Contains(f.Types, "number") && !slices.Contains(f.Types, "integer")
+			for _, p := range outputcheck.MeasuredProblem(outputcheck.Measured{Kind: f.Kind, Topic: f.Topic, On: f.On, Off: f.Off, Boolean: boolean}) {
+				t.Errorf("%s %s: %s", id, f.Pointer, p)
+			}
+		}
 	}
 }

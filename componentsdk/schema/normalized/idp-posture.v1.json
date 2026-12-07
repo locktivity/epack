@@ -7,24 +7,36 @@
       "type": "string",
       "const": "1.0.0",
       "description": "Version of this schema, always 1.0.0.",
-      "x-epack-label": "Schema version"
+      "x-epack-label": "Schema version",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "Output schema version this artifact was emitted at."
     },
     "collected_at": {
       "type": "string",
       "format": "date-time",
       "description": "ISO 8601 timestamp when data was collected",
-      "x-epack-label": "Collected at"
+      "x-epack-label": "Collected at",
+      "x-epack-kind": "date",
+      "x-epack-topic": "context",
+      "x-epack-summary": "When the collection ran."
     },
     "provider": {
       "type": "string",
       "enum": ["okta", "ping", "entra", "google_workspace", "auth0", "onelogin", "jumpcloud", "other"],
       "description": "Identity provider vendor",
-      "x-epack-label": "Provider"
+      "x-epack-label": "Provider",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "The identity provider these readings came from."
     },
     "org_domain": {
       "type": "string",
       "description": "Organization domain or tenant identifier",
-      "x-epack-label": "Domain or tenant ID"
+      "x-epack-label": "Domain or tenant ID",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "Primary domain name of the organization."
     },
     "user_security": {
       "type": ["object", "null"],
@@ -33,7 +45,8 @@
           "type": ["boolean", "null"],
           "description": "Whether the provider has any users the user_security percentages count. When false, those percentages are null",
           "x-epack-label": "Users present",
-          "x-epack-summary": "Whether the provider has any users, as user_count counts them."
+          "x-epack-summary": "Whether the provider has any users, as user_count counts them.",
+          "x-epack-kind": "status"
         },
         "user_count": {
           "type": ["integer", "null"],
@@ -41,7 +54,9 @@
           "x-epack-level": "audit",
           "description": "Enabled accounts of people in the organization. Guests from other organizations and disabled accounts are not counted. The user_security percentages and policy.mfa_required_coverage_pct count these",
           "x-epack-label": "Users",
-          "x-epack-summary": "Enabled accounts of people in the organization, guests left out."
+          "x-epack-summary": "Enabled accounts of people in the organization, guests left out.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No users"
         },
         "mfa_user_count": {
           "type": ["integer", "null"],
@@ -49,7 +64,8 @@
           "x-epack-level": "audit",
           "description": "Users with any MFA factor enrolled",
           "x-epack-label": "Users with MFA",
-          "x-epack-summary": "Users enrolled in MFA."
+          "x-epack-summary": "Users enrolled in MFA.",
+          "x-epack-kind": "count"
         },
         "phishing_resistant_user_count": {
           "type": ["integer", "null"],
@@ -57,7 +73,8 @@
           "x-epack-level": "audit",
           "description": "Users with phishing-resistant MFA (WebAuthn or FIDO2) enrolled",
           "x-epack-label": "Users with phishing-resistant MFA",
-          "x-epack-summary": "Users enrolled in phishing-resistant MFA, such as a security key or passkey."
+          "x-epack-summary": "Users enrolled in phishing-resistant MFA, such as a security key or passkey.",
+          "x-epack-kind": "count"
         },
         "inactive_user_count": {
           "type": ["integer", "null"],
@@ -66,7 +83,8 @@
           "description": "Users inactive for 90 days or more",
           "x-epack-label": "Inactive users",
           "x-epack-summary": "Users with no sign-in or other recorded activity in the last 90 days.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "locked_out_user_count": {
           "type": ["integer", "null"],
@@ -74,7 +92,8 @@
           "x-epack-level": "audit",
           "description": "Users currently locked out",
           "x-epack-label": "Locked-out users",
-          "x-epack-summary": "Users who are currently locked out."
+          "x-epack-summary": "Users who are currently locked out.",
+          "x-epack-kind": "count"
         },
         "weak_password_user_count": {
           "type": ["integer", "null"],
@@ -83,7 +102,8 @@
           "description": "Users with weak passwords",
           "x-epack-label": "Users with weak passwords",
           "x-epack-summary": "Users with a weak password.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "password_policy_noncompliant_user_count": {
           "type": ["integer", "null"],
@@ -92,7 +112,8 @@
           "description": "Users whose passwords do not meet current password policy requirements",
           "x-epack-label": "Users not meeting password policy",
           "x-epack-summary": "Users whose password does not meet the current password policy.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "mfa_coverage_pct": {
           "type": ["number", "null"],
@@ -104,7 +125,8 @@
           "x-epack-summary": "Share of users enrolled in MFA.",
           "x-epack-numerator": "mfa_user_count",
           "x-epack-denominator": "user_count",
-          "x-epack-present": "users_present"
+          "x-epack-present": "users_present",
+          "x-epack-kind": "percent"
         },
         "mfa_phishing_resistant_pct": {
           "type": ["number", "null"],
@@ -116,7 +138,8 @@
           "x-epack-summary": "Share of users enrolled in phishing-resistant MFA, such as a security key or passkey.",
           "x-epack-numerator": "phishing_resistant_user_count",
           "x-epack-denominator": "user_count",
-          "x-epack-present": "users_present"
+          "x-epack-present": "users_present",
+          "x-epack-kind": "percent"
         },
         "inactive_pct": {
           "type": ["number", "null"],
@@ -128,7 +151,9 @@
           "x-epack-summary": "Share of users with no sign-in or other recorded activity in the last 90 days.",
           "x-epack-numerator": "inactive_user_count",
           "x-epack-denominator": "user_count",
-          "x-epack-present": "users_present"
+          "x-epack-present": "users_present",
+          "x-epack-kind": "percent",
+          "x-epack-goal": "zero"
         },
         "locked_out_pct": {
           "type": ["number", "null"],
@@ -140,7 +165,9 @@
           "x-epack-summary": "Share of users who are currently locked out.",
           "x-epack-numerator": "locked_out_user_count",
           "x-epack-denominator": "user_count",
-          "x-epack-present": "users_present"
+          "x-epack-present": "users_present",
+          "x-epack-kind": "percent",
+          "x-epack-goal": "zero"
         },
         "weak_password_pct": {
           "type": ["number", "null"],
@@ -152,7 +179,9 @@
           "x-epack-summary": "Share of users with a weak password.",
           "x-epack-numerator": "weak_password_user_count",
           "x-epack-denominator": "user_count",
-          "x-epack-present": "users_present"
+          "x-epack-present": "users_present",
+          "x-epack-kind": "percent",
+          "x-epack-goal": "zero"
         },
         "password_policy_noncompliant_pct": {
           "type": ["number", "null"],
@@ -164,12 +193,15 @@
           "x-epack-summary": "Share of users whose password does not meet the current password policy.",
           "x-epack-numerator": "password_policy_noncompliant_user_count",
           "x-epack-denominator": "user_count",
-          "x-epack-present": "users_present"
+          "x-epack-present": "users_present",
+          "x-epack-kind": "percent",
+          "x-epack-goal": "zero"
         }
       },
       "description": "Percentages of the provider's users with MFA, with phishing-resistant MFA, inactive, locked out, and with weak or noncompliant passwords. Users who sign in through another identity provider get MFA from that provider. When a provider sends some users elsewhere, its MFA values are left out with a gap that names the other provider.",
       "x-epack-label": "User security",
-      "x-epack-summary": "Sign-in security across the provider's users."
+      "x-epack-summary": "Sign-in security across the provider's users.",
+      "x-epack-topic": "identity_access"
     },
     "app_security": {
       "type": ["object", "null"],
@@ -178,7 +210,8 @@
           "type": ["boolean", "null"],
           "description": "Whether the provider has any applications the app_security percentages count. When false, those percentages are null",
           "x-epack-label": "Apps present",
-          "x-epack-summary": "Whether the provider has any connected apps."
+          "x-epack-summary": "Whether the provider has any connected apps.",
+          "x-epack-kind": "status"
         },
         "app_count": {
           "type": ["integer", "null"],
@@ -186,7 +219,9 @@
           "x-epack-level": "audit",
           "description": "Applications the app_security percentages count",
           "x-epack-label": "Apps",
-          "x-epack-summary": "Apps connected to the provider."
+          "x-epack-summary": "Apps connected to the provider.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No apps"
         },
         "sso_app_count": {
           "type": ["integer", "null"],
@@ -194,7 +229,8 @@
           "x-epack-level": "audit",
           "description": "Applications using federated SSO (SAML or OIDC)",
           "x-epack-label": "Apps using SSO",
-          "x-epack-summary": "Apps set up for SSO through SAML or OIDC."
+          "x-epack-summary": "Apps set up for SSO through SAML or OIDC.",
+          "x-epack-kind": "count"
         },
         "provisioning_app_count": {
           "type": ["integer", "null"],
@@ -202,7 +238,8 @@
           "x-epack-level": "audit",
           "description": "Applications with automated provisioning",
           "x-epack-label": "Apps with automated provisioning",
-          "x-epack-summary": "Apps with automated user provisioning."
+          "x-epack-summary": "Apps with automated user provisioning.",
+          "x-epack-kind": "count"
         },
         "deprovisioning_app_count": {
           "type": ["integer", "null"],
@@ -210,7 +247,8 @@
           "x-epack-level": "audit",
           "description": "Applications with automated deprovisioning",
           "x-epack-label": "Apps with automated deprovisioning",
-          "x-epack-summary": "Apps where access is removed automatically when a user is deprovisioned."
+          "x-epack-summary": "Apps where access is removed automatically when a user is deprovisioned.",
+          "x-epack-kind": "count"
         },
         "sso_coverage_pct": {
           "type": ["number", "null"],
@@ -222,7 +260,8 @@
           "x-epack-summary": "Share of connected apps set up for SSO through SAML or OIDC.",
           "x-epack-numerator": "sso_app_count",
           "x-epack-denominator": "app_count",
-          "x-epack-present": "apps_present"
+          "x-epack-present": "apps_present",
+          "x-epack-kind": "percent"
         },
         "provisioning_enabled_pct": {
           "type": ["number", "null"],
@@ -234,7 +273,8 @@
           "x-epack-summary": "Share of apps with automated user provisioning.",
           "x-epack-numerator": "provisioning_app_count",
           "x-epack-denominator": "app_count",
-          "x-epack-present": "apps_present"
+          "x-epack-present": "apps_present",
+          "x-epack-kind": "percent"
         },
         "deprovisioning_enabled_pct": {
           "type": ["number", "null"],
@@ -246,7 +286,8 @@
           "x-epack-summary": "Share of apps where access is removed automatically when a user is deprovisioned.",
           "x-epack-numerator": "deprovisioning_app_count",
           "x-epack-denominator": "app_count",
-          "x-epack-present": "apps_present"
+          "x-epack-present": "apps_present",
+          "x-epack-kind": "percent"
         },
         "authorized_third_party_apps_count": {
           "type": ["integer", "null"],
@@ -254,12 +295,14 @@
           "description": "Count of authorized third-party applications or OAuth integrations",
           "x-epack-label": "Authorized third-party apps",
           "x-epack-summary": "Third-party apps and OAuth integrations that users have authorized.",
-          "x-epack-level": "audit"
+          "x-epack-level": "audit",
+          "x-epack-kind": "count"
         }
       },
       "description": "How the provider's apps sign users in and provision them, and how many third-party apps users have authorized.",
       "x-epack-label": "Application security",
-      "x-epack-summary": "SSO and automated provisioning for connected apps, and the third-party apps users have authorized."
+      "x-epack-summary": "SSO and automated provisioning for connected apps, and the third-party apps users have authorized.",
+      "x-epack-topic": "identity_access"
     },
     "privileged_access": {
       "type": ["object", "null"],
@@ -268,7 +311,8 @@
           "type": ["boolean", "null"],
           "description": "Whether the provider has any users privileged_users_count counts. When false, the privileged percentages are null",
           "x-epack-label": "Admins present",
-          "x-epack-summary": "Whether any user has a role that can change who has access, reset another user's credentials, or change sign-in or security settings."
+          "x-epack-summary": "Whether any user has a role that can change who has access, reset another user's credentials, or change sign-in or security settings.",
+          "x-epack-kind": "status"
         },
         "privileged_users_count": {
           "type": ["integer", "null"],
@@ -276,7 +320,9 @@
           "description": "Count of users who hold a role that can change who has access, reset another user's credentials, or change sign-in or security settings. Roles that can only read are not counted. A guest with such a role counts. Roles that manage devices, API access or identity providers, or that can run commands on managed devices, count too.",
           "x-epack-label": "Admins",
           "x-epack-summary": "Users with a role that can change who has access, reset another user's credentials, or change sign-in or security settings.",
-          "x-epack-level": "audit"
+          "x-epack-level": "audit",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No privileged users"
         },
         "super_admin_count": {
           "type": ["integer", "null"],
@@ -284,7 +330,8 @@
           "description": "Count of highest-privilege administrative accounts (for example Global Admin or Super Admin)",
           "x-epack-label": "Highest-privilege admins",
           "x-epack-summary": "Admins in the highest-privilege role, such as Global Admin or Super Admin.",
-          "x-epack-level": "audit"
+          "x-epack-level": "audit",
+          "x-epack-kind": "count"
         },
         "privileged_mfa_user_count": {
           "type": ["integer", "null"],
@@ -292,7 +339,8 @@
           "x-epack-level": "audit",
           "description": "Privileged users with MFA enabled or enforced",
           "x-epack-label": "Admins with MFA",
-          "x-epack-summary": "Admins with MFA enabled or enforced."
+          "x-epack-summary": "Admins with MFA enabled or enforced.",
+          "x-epack-kind": "count"
         },
         "privileged_phishing_resistant_user_count": {
           "type": ["integer", "null"],
@@ -300,7 +348,8 @@
           "x-epack-level": "audit",
           "description": "Privileged users with phishing-resistant MFA",
           "x-epack-label": "Admins with phishing-resistant MFA",
-          "x-epack-summary": "Admins with phishing-resistant MFA, such as a security key or passkey."
+          "x-epack-summary": "Admins with phishing-resistant MFA, such as a security key or passkey.",
+          "x-epack-kind": "count"
         },
         "privileged_mfa_coverage_pct": {
           "type": ["number", "null"],
@@ -312,7 +361,8 @@
           "x-epack-label": "Admin MFA coverage",
           "x-epack-summary": "Share of admins with MFA enabled or enforced.",
           "x-epack-numerator": "privileged_mfa_user_count",
-          "x-epack-present": "privileged_users_present"
+          "x-epack-present": "privileged_users_present",
+          "x-epack-kind": "percent"
         },
         "privileged_phishing_resistant_pct": {
           "type": ["number", "null"],
@@ -324,14 +374,16 @@
           "x-epack-label": "Admin phishing-resistant MFA",
           "x-epack-summary": "Share of admins with phishing-resistant MFA.",
           "x-epack-numerator": "privileged_phishing_resistant_user_count",
-          "x-epack-present": "privileged_users_present"
+          "x-epack-present": "privileged_users_present",
+          "x-epack-kind": "percent"
         },
         "standing_privileged_users_present": {
           "type": ["boolean", "null"],
           "description": "Whether any user holds standing privileged access, as standing_privileged_users_count defines it",
           "x-epack-label": "Standing admin access",
           "x-epack-summary": "Whether any user has admin access that is always on.",
-          "x-epack-goal": false
+          "x-epack-goal": false,
+          "x-epack-kind": "status"
         },
         "standing_privileged_users_count": {
           "type": ["integer", "null"],
@@ -339,13 +391,15 @@
           "description": "Count of users with standing privileged access instead of just-in-time or eligible access",
           "x-epack-label": "Standing admins",
           "x-epack-summary": "Users who hold admin access at all times. Just-in-time and eligible access do not count.",
-          "x-epack-goal": "lower",
-          "x-epack-level": "audit"
+          "x-epack-goal": "zero",
+          "x-epack-level": "audit",
+          "x-epack-kind": "count"
         }
       },
       "description": "Counts of privileged users and the share of them with MFA and with phishing-resistant MFA. When an admin signs in through another identity provider, the admins' MFA values are left out, as the user_security MFA values are.",
       "x-epack-label": "Privileged access",
-      "x-epack-summary": "Admins and the share of them with MFA."
+      "x-epack-summary": "Admins and the share of them with MFA.",
+      "x-epack-topic": "identity_access"
     },
     "lifecycle": {
       "type": ["object", "null"],
@@ -354,7 +408,8 @@
           "type": ["boolean", "null"],
           "description": "Whether the provider has any accounts, in any state. When false, the lifecycle percentages are null",
           "x-epack-label": "Accounts present",
-          "x-epack-summary": "Whether the provider has any accounts in any state."
+          "x-epack-summary": "Whether the provider has any accounts in any state.",
+          "x-epack-kind": "status"
         },
         "account_count": {
           "type": ["integer", "null"],
@@ -362,7 +417,9 @@
           "x-epack-level": "audit",
           "description": "Accounts in every state, including suspended and archived accounts. The lifecycle percentages count these",
           "x-epack-label": "Accounts",
-          "x-epack-summary": "Accounts in every state, including suspended and archived accounts."
+          "x-epack-summary": "Accounts in every state, including suspended and archived accounts.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No accounts"
         },
         "suspended_account_count": {
           "type": ["integer", "null"],
@@ -370,7 +427,8 @@
           "x-epack-level": "audit",
           "description": "Accounts in a suspended or disabled state",
           "x-epack-label": "Suspended accounts",
-          "x-epack-summary": "Accounts that are suspended or disabled."
+          "x-epack-summary": "Accounts that are suspended or disabled.",
+          "x-epack-kind": "count"
         },
         "archived_account_count": {
           "type": ["integer", "null"],
@@ -378,7 +436,8 @@
           "x-epack-level": "audit",
           "description": "Accounts in an archived, retained, or soft-deleted state",
           "x-epack-label": "Archived accounts",
-          "x-epack-summary": "Accounts that are archived, retained or soft-deleted."
+          "x-epack-summary": "Accounts that are archived, retained or soft-deleted.",
+          "x-epack-kind": "count"
         },
         "suspended_pct": {
           "type": ["number", "null"],
@@ -390,7 +449,8 @@
           "x-epack-summary": "Share of accounts that are suspended or disabled.",
           "x-epack-numerator": "suspended_account_count",
           "x-epack-denominator": "account_count",
-          "x-epack-present": "accounts_present"
+          "x-epack-present": "accounts_present",
+          "x-epack-kind": "percent"
         },
         "archived_pct": {
           "type": ["number", "null"],
@@ -402,12 +462,14 @@
           "x-epack-summary": "Share of accounts that are archived, retained or soft-deleted.",
           "x-epack-numerator": "archived_account_count",
           "x-epack-denominator": "account_count",
-          "x-epack-present": "accounts_present"
+          "x-epack-present": "accounts_present",
+          "x-epack-kind": "percent"
         }
       },
       "description": "Percentages of users suspended and archived.",
       "x-epack-label": "Account lifecycle",
-      "x-epack-summary": "Share of accounts that are suspended or archived."
+      "x-epack-summary": "Share of accounts that are suspended or archived.",
+      "x-epack-topic": "identity_access"
     },
     "policy": {
       "type": ["object", "null"],
@@ -417,7 +479,10 @@
           "description": "Whether enforced sign-in policies, one or several together, require MFA of every user on every sign-in, or block the sign-in, whatever the app, client type, device, location or risk. Report-only policies do not count. Users a policy names as exceptions, such as break-glass accounts, do not make this false, and count as not covered in mfa_required_user_count. mfa_required_coverage_pct gives the share of users the requirement covers. A group or organizational unit excluded by name counts as a named exception. A setting that remembers a device and skips MFA on later sign-ins from it does not make those sign-ins uncovered. When some users sign in through another identity provider, this and mfa_required_user_count are left out, as the user_security MFA values are.",
           "x-epack-label": "MFA required",
           "x-epack-summary": "Whether sign-in policies require MFA, or block the sign-in, for every user on every sign-in, apart from named exceptions such as break-glass accounts.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-on": "Required",
+          "x-epack-off": "Not required"
         },
         "mfa_required_user_count": {
           "type": ["integer", "null"],
@@ -425,7 +490,8 @@
           "x-epack-level": "audit",
           "description": "Users whose every sign-in requires MFA or is blocked, by one enforced policy or several together, out of user_security.user_count",
           "x-epack-label": "Users required to use MFA",
-          "x-epack-summary": "Users whose every sign-in requires MFA or is blocked."
+          "x-epack-summary": "Users whose every sign-in requires MFA or is blocked.",
+          "x-epack-kind": "count"
         },
         "mfa_required_coverage_pct": {
           "type": ["number", "null"],
@@ -437,7 +503,8 @@
           "x-epack-summary": "Share of users whose every sign-in requires MFA or is blocked.",
           "x-epack-numerator": "mfa_required_user_count",
           "x-epack-denominator": "/user_security/user_count",
-          "x-epack-present": "/user_security/users_present"
+          "x-epack-present": "/user_security/users_present",
+          "x-epack-kind": "percent"
         },
         "session_lifetime_max_min": {
           "type": ["integer", "null"],
@@ -445,7 +512,8 @@
           "description": "Maximum session lifetime across all policies (minutes)",
           "x-epack-label": "Max session lifetime (min)",
           "x-epack-summary": "Longest session any sign-in policy allows before the user must sign in again, in minutes.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "lower",
+          "x-epack-kind": "count"
         },
         "idle_timeout_max_min": {
           "type": ["integer", "null"],
@@ -453,26 +521,34 @@
           "description": "Maximum idle timeout across all policies (minutes)",
           "x-epack-label": "Max idle timeout (min)",
           "x-epack-summary": "Longest idle time any sign-in policy allows before a session ends, in minutes.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "lower",
+          "x-epack-kind": "count"
         },
         "legacy_auth_blocked": {
           "type": ["boolean", "null"],
           "description": "Whether legacy authentication protocols are blocked for every user and every app, by one enforced policy or several together",
           "x-epack-label": "Legacy sign-in blocked",
           "x-epack-summary": "Whether sign-in through legacy authentication protocols is blocked.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-on": "Blocked",
+          "x-epack-off": "Not blocked"
         },
         "phishing_resistant_required_for_privileged": {
           "type": ["boolean", "null"],
           "description": "Whether phishing-resistant authentication is required for privileged users",
           "x-epack-label": "Phishing-resistant MFA for admins",
           "x-epack-summary": "Whether admins must use phishing-resistant MFA to sign in.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-on": "Required",
+          "x-epack-off": "Not required"
         }
       },
       "description": "Sign-in policy settings: MFA requirements, session limits, and legacy authentication.",
       "x-epack-label": "Sign-in policy",
-      "x-epack-summary": "What the provider's sign-in policies require."
+      "x-epack-summary": "What the provider's sign-in policies require.",
+      "x-epack-topic": "identity_access"
     },
     "device_access": {
       "type": ["object", "null"],
@@ -482,19 +558,26 @@
           "description": "Whether access to core corporate resources requires a managed or compliant device",
           "x-epack-label": "Managed device required",
           "x-epack-summary": "Whether access to core company resources requires a managed or compliant device.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-on": "Required",
+          "x-epack-off": "Not required"
         },
         "managed_device_required_for_admins": {
           "type": ["boolean", "null"],
           "description": "Whether privileged access requires a managed or compliant device",
           "x-epack-label": "Managed device required for admins",
           "x-epack-summary": "Whether admin access requires a managed or compliant device.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-on": "Required",
+          "x-epack-off": "Not required"
         }
       },
       "description": "Whether sign-in policies require a managed device, for all users and for administrators.",
       "x-epack-label": "Device access",
-      "x-epack-summary": "Whether users and admins need a managed device for access."
+      "x-epack-summary": "Whether users and admins need a managed device for access.",
+      "x-epack-topic": "identity_access"
     }
   }
 }

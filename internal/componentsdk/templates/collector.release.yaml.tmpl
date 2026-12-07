@@ -92,6 +92,11 @@ jobs:
           for f in *.intoto.jsonl; do
             [ -f "$f" ] && cp "$f" "${f%.intoto.jsonl}.sigstore.json"
           done
+          # The manifest says what this version collects. The binary that
+          # ships prints it, so the two cannot disagree, and a version whose
+          # schemas break the protocol does not release.
+          chmod +x ./{{.BinaryName}}-linux-amd64
+          ./{{.BinaryName}}-linux-amd64 --describe > {{.BinaryName}}.manifest.json
           # Create checksums
           sha256sum -- * > checksums.txt
 

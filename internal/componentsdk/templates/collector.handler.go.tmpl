@@ -30,6 +30,7 @@ func Spec(version, commit string) componentsdk.CollectorSpec {
 		Schemas:      map[string][]byte{artifactPath: schema.Artifact},
 		TraceMap:     schema.TraceMap,
 		ConfigSchema: schema.Config,
+		Levels:       schema.Levels,
 	}
 }
 

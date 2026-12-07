@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/locktivity/epack/componentsdk"
 	"github.com/locktivity/epack/pack/diff"
 )
 
@@ -22,6 +23,10 @@ type report struct {
 	ControlsCompared bool             `json:"controls_compared"`
 	Profile          *profileInfo     `json:"profile,omitempty"`
 	Scenarios        []scenarioReport `json:"scenarios"`
+	// Collects compares the schemas each tree's build file carries: the
+	// fields added, removed, moved between levels, or redefined. It is
+	// absent when either tree has no build file with schemas.
+	Collects *componentsdk.ManifestChanges `json:"collects,omitempty"`
 }
 
 // summary counts scenarios by status, and the changes in the scenarios
@@ -118,6 +123,9 @@ func renderMarkdown(r *report, maxRows int) string {
 		if len(shown) < len(rows) {
 			fmt.Fprintf(&b, "\nThe table shows the first %d of %d changes.\n", len(shown), len(rows))
 		}
+	}
+	if r.Collects != nil {
+		b.WriteString(renderCollects(r.Collects, maxRows))
 	}
 	return b.String()
 }

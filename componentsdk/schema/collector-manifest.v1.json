@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "evidencepack/collector-manifest@v1",
+  "description": "What a collector build collects, without running it: the schemas of every artifact it can write, the question each collection level answers and the access it needs, and the config it takes. A collector prints it with --describe, and each release attaches it as <binary>.manifest.json. It names no secret.",
+  "type": "object",
+  "required": ["schema", "collector", "protocol_version", "schemas"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "evidencepack/collector-manifest@v1"
+    },
+    "collector": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The collector's name, as its spec declares it." },
+        "version": { "type": "string", "description": "The collector's version, such as v0.4.0. Absent when the build set none." },
+        "commit": { "type": "string", "description": "The source commit the collector was built from. Absent when the build set none." }
+      },
+      "description": "The collector build."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the collector gathers, as its spec describes it."
+    },
+    "protocol_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The collector protocol version the build speaks."
+    },
+    "levels": {
+      "type": "object",
+      "required": ["trust", "audit", "internal"],
+      "additionalProperties": false,
+      "properties": {
+        "trust": { "$ref": "#/$defs/level" },
+        "audit": { "$ref": "#/$defs/level" },
+        "internal": { "$ref": "#/$defs/level" }
+      },
+      "description": "For each collection level, the question it answers, what its output holds, and the access it adds to the level below. Absent for a collector that gives none."
+    },
+    "settings": {
+      "type": ["object", "boolean"],
+      "description": "The JSON Schema of the config the collector takes. Absent for a collector that gives none."
+    },
+    "schemas": {
+      "type": "object",
+      "additionalProperties": { "type": ["object", "boolean"] },
+      "description": "The JSON Schema of each artifact the collector can write, keyed by artifact path or schema ID: the collector's own, and the SDK's schema for each normalized type it writes, with the collector's methods. The x-epack keywords in them describe each field."
+    },
+    "writes": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The schema IDs of the artifacts the collector can write, sorted."
+    }
+  },
+  "$defs": {
+    "level": {
+      "type": "object",
+      "required": ["question", "summary", "access"],
+      "additionalProperties": false,
+      "properties": {
+        "question": { "type": "string", "minLength": 1, "description": "The question the level answers, such as \"Do they pass?\"." },
+        "summary": { "type": "string", "minLength": 1, "description": "What the level's output holds, in one or two plain sentences." },
+        "access": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The permissions, scopes, or roles the level adds to the level below. Trust lists all a trust run needs."
+        }
+      }
+    }
+  }
+}

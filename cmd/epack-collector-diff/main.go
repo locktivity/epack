@@ -114,6 +114,9 @@ func buildReport(ctx context.Context, opts options, stderr io.Writer) (*report, 
 		return nil, fmt.Errorf("reading --head: %w", err)
 	}
 	r := compareTrees(base, head)
+	if r.Collects, err = compareCollects(base, head); err != nil {
+		_, _ = fmt.Fprintf(stderr, "epack-collector-diff: warning: comparing what the builds collect: %v\n", err)
+	}
 	r.ControlsCompared = opts.profile != ""
 	if r.ControlsCompared {
 		if !base.hasSchema() && !head.hasSchema() {
