@@ -676,35 +676,12 @@ type singleCollectorRun struct {
 func (r *Runner) runOne(ctx context.Context, jobCfg *config.JobConfig, run singleCollectorRun, lf *lockfile.LockFile, platform string, opts RunOptions) RunResult {
 	result := RunResult{Collector: run.Name}
 
-	// Resolve binary path
-	binaryPath, err := r.resolveBinaryPath(run.Name, run.Config, lf)
+	execPath, cleanup, err := r.verifiedExecPath(run.Name, run.Config, lf, platform, opts)
 	if err != nil {
 		result.Error = err
 		return result
 	}
-
-	// Get expected digest for TOCTOU-safe execution
-	dinfo := r.getExpectedDigest(run.Name, lf, platform, opts)
-
-	if err := validateCollectorDigestPolicy(run.Name, dinfo, opts); err != nil {
-		result.Error = err
-		return result
-	}
-
-	// Check for insecure install marker before execution
-	if err := r.checkInsecureMarker(run.Name, binaryPath, opts); err != nil {
-		result.Error = err
-		return result
-	}
-
-	execPath, cleanup, err := resolveCollectorExecPath(run.Name, binaryPath, run.Config, dinfo, opts)
-	if err != nil {
-		result.Error = err
-		return result
-	}
-	if cleanup != nil {
-		defer cleanup()
-	}
+	defer cleanup()
 
 	// Execute the collector
 	managedEnv, err := opts.Credentials.ResolveComponentEnv(ctx, jobCfg, run.Config.Credentials)
@@ -742,6 +719,33 @@ func (r *Runner) runOne(ctx context.Context, jobCfg *config.JobConfig, run singl
 	result.Success = true
 	result.Output = output
 	return result
+}
+
+// verifiedExecPath returns the path to execute for the named collector. It
+// applies the lockfile digest policy, checks for an insecure install marker,
+// and verifies the binary against its digest. The caller calls cleanup after
+// the collector exits.
+func (r *Runner) verifiedExecPath(name string, cfg config.CollectorConfig, lf *lockfile.LockFile, platformKey string, opts RunOptions) (execPath string, cleanup func(), err error) {
+	binaryPath, err := r.resolveBinaryPath(name, cfg, lf)
+	if err != nil {
+		return "", nil, err
+	}
+	// Get expected digest for TOCTOU-safe execution
+	dinfo := r.getExpectedDigest(name, lf, platformKey, opts)
+	if err := validateCollectorDigestPolicy(name, dinfo, opts); err != nil {
+		return "", nil, err
+	}
+	if err := r.checkInsecureMarker(name, binaryPath, opts); err != nil {
+		return "", nil, err
+	}
+	execPath, cleanup, err = resolveCollectorExecPath(name, binaryPath, cfg, dinfo, opts)
+	if err != nil {
+		return "", nil, err
+	}
+	if cleanup == nil {
+		cleanup = func() {}
+	}
+	return execPath, cleanup, nil
 }
 
 func validateCollectorDigestPolicy(name string, dinfo digestInfo, opts RunOptions) error {

@@ -7,30 +7,44 @@
       "description": "Version of this schema, always 1.0.0.",
       "type": "string",
       "const": "1.0.0",
-      "x-epack-label": "Schema version"
+      "x-epack-label": "Schema version",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "Output schema version this artifact was emitted at."
     },
     "collected_at": {
       "type": "string",
       "format": "date-time",
       "description": "ISO 8601 timestamp when data was collected",
-      "x-epack-label": "Collected at"
+      "x-epack-label": "Collected at",
+      "x-epack-kind": "date",
+      "x-epack-topic": "context",
+      "x-epack-summary": "When the collection ran."
     },
     "provider": {
       "type": "string",
       "enum": ["github", "gitlab", "bitbucket", "azure_devops", "other"],
       "description": "Version control provider",
-      "x-epack-label": "Provider"
+      "x-epack-label": "Provider",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "The code host these readings came from."
     },
     "organization": {
       "type": "string",
       "description": "Organization, group, or workspace name",
-      "x-epack-label": "Organization"
+      "x-epack-label": "Organization",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "The source-control organization these readings describe."
     },
     "repositories_present": {
       "type": ["boolean", "null"],
       "description": "Whether the scan covered any repositories. When false, the branch protection percentages are null",
       "x-epack-label": "Repositories present",
-      "x-epack-summary": "Whether any repositories were included in the scan."
+      "x-epack-summary": "Whether any repositories were included in the scan.",
+      "x-epack-kind": "status",
+      "x-epack-topic": "vulnerability_management"
     },
     "repository_count": {
       "type": ["integer", "null"],
@@ -38,7 +52,10 @@
       "x-epack-level": "audit",
       "description": "Repositories in the organization that the include and exclude patterns could select",
       "x-epack-label": "Repositories",
-      "x-epack-summary": "Repositories in the organization that could be included in the scan."
+      "x-epack-summary": "Repositories in the organization that could be included in the scan.",
+      "x-epack-kind": "count",
+      "x-epack-empty": "No repositories",
+      "x-epack-topic": "vulnerability_management"
     },
     "scanned_repository_count": {
       "type": ["integer", "null"],
@@ -46,7 +63,9 @@
       "x-epack-level": "audit",
       "description": "Repositories the scan covered. The branch protection percentages count these",
       "x-epack-label": "Scanned repositories",
-      "x-epack-summary": "Repositories included in the scan."
+      "x-epack-summary": "Repositories included in the scan.",
+      "x-epack-kind": "count",
+      "x-epack-topic": "vulnerability_management"
     },
     "repo_coverage_pct": {
       "type": ["number", "null"],
@@ -57,7 +76,9 @@
       "x-epack-label": "Repository coverage",
       "x-epack-summary": "Share of the organization's repositories included in the scan.",
       "x-epack-numerator": "scanned_repository_count",
-      "x-epack-denominator": "repository_count"
+      "x-epack-denominator": "repository_count",
+      "x-epack-kind": "percent",
+      "x-epack-topic": "vulnerability_management"
     },
     "branch_protection": {
       "type": ["object", "null"],
@@ -71,7 +92,8 @@
           "x-epack-level": "audit",
           "description": "Scanned repositories requiring pull requests before merge",
           "x-epack-label": "Repositories requiring pull requests",
-          "x-epack-summary": "Scanned repositories whose default branch requires a pull request before merge."
+          "x-epack-summary": "Scanned repositories whose default branch requires a pull request before merge.",
+          "x-epack-kind": "count"
         },
         "approving_reviews_repository_count": {
           "type": ["integer", "null"],
@@ -79,7 +101,8 @@
           "x-epack-level": "audit",
           "description": "Scanned repositories requiring at least one approving review",
           "x-epack-label": "Repositories requiring approving reviews",
-          "x-epack-summary": "Scanned repositories whose default branch requires at least one approving review before merge."
+          "x-epack-summary": "Scanned repositories whose default branch requires at least one approving review before merge.",
+          "x-epack-kind": "count"
         },
         "status_checks_repository_count": {
           "type": ["integer", "null"],
@@ -87,7 +110,8 @@
           "x-epack-level": "audit",
           "description": "Scanned repositories requiring status checks to pass",
           "x-epack-label": "Repositories requiring status checks",
-          "x-epack-summary": "Scanned repositories whose default branch requires status checks to pass before merge."
+          "x-epack-summary": "Scanned repositories whose default branch requires status checks to pass before merge.",
+          "x-epack-kind": "count"
         },
         "signed_commits_repository_count": {
           "type": ["integer", "null"],
@@ -95,7 +119,8 @@
           "x-epack-level": "audit",
           "description": "Scanned repositories requiring signed commits",
           "x-epack-label": "Repositories requiring signed commits",
-          "x-epack-summary": "Scanned repositories whose default branch requires signed commits."
+          "x-epack-summary": "Scanned repositories whose default branch requires signed commits.",
+          "x-epack-kind": "count"
         },
         "pr_required_pct": {
           "type": ["number", "null"],
@@ -107,7 +132,8 @@
           "x-epack-summary": "Share of scanned repositories whose default branch requires a pull request before merge.",
           "x-epack-numerator": "pr_required_repository_count",
           "x-epack-denominator": "/scanned_repository_count",
-          "x-epack-present": "/repositories_present"
+          "x-epack-present": "/repositories_present",
+          "x-epack-kind": "percent"
         },
         "approving_reviews_pct": {
           "type": ["number", "null"],
@@ -119,7 +145,8 @@
           "x-epack-summary": "Share of scanned repositories whose default branch requires at least one approving review before merge.",
           "x-epack-numerator": "approving_reviews_repository_count",
           "x-epack-denominator": "/scanned_repository_count",
-          "x-epack-present": "/repositories_present"
+          "x-epack-present": "/repositories_present",
+          "x-epack-kind": "percent"
         },
         "status_checks_pct": {
           "type": ["number", "null"],
@@ -131,7 +158,8 @@
           "x-epack-summary": "Share of scanned repositories whose default branch requires status checks to pass before merge.",
           "x-epack-numerator": "status_checks_repository_count",
           "x-epack-denominator": "/scanned_repository_count",
-          "x-epack-present": "/repositories_present"
+          "x-epack-present": "/repositories_present",
+          "x-epack-kind": "percent"
         },
         "signed_commits_pct": {
           "type": ["number", "null"],
@@ -143,9 +171,11 @@
           "x-epack-summary": "Share of scanned repositories whose default branch requires signed commits.",
           "x-epack-numerator": "signed_commits_repository_count",
           "x-epack-denominator": "/scanned_repository_count",
-          "x-epack-present": "/repositories_present"
+          "x-epack-present": "/repositories_present",
+          "x-epack-kind": "percent"
         }
-      }
+      },
+      "x-epack-topic": "change_management"
     },
     "org_security": {
       "type": ["object", "null"],
@@ -159,11 +189,15 @@
           "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.sign_in.mfa_required", "same": true},
           "description": "Whether organization requires 2FA for all members. The same value is sign_in.mfa_required in evidencepack/access-posture@v1",
           "x-epack-label": "2FA required",
-          "x-epack-summary": "Whether the organization requires two-factor authentication for every member."
+          "x-epack-summary": "Whether the organization requires two-factor authentication for every member.",
+          "x-epack-kind": "status",
+          "x-epack-on": "Required",
+          "x-epack-off": "Not required"
         }
       },
       "x-epack-label": "Organization security",
-      "x-epack-summary": "Organization-wide security settings."
+      "x-epack-summary": "Organization-wide security settings.",
+      "x-epack-topic": "identity_access"
     },
     "security_features": {
       "type": ["object", "null"],
@@ -179,7 +213,8 @@
           "x-epack-replaced-by": {"schema": "evidencepack/vuln-scanning@v1", "path": "$.scanners[*].coverage_pct"},
           "description": "Percentage of repos with dependency vulnerability alerts enabled. In evidencepack/vuln-scanning@v1, the same value is the coverage_pct of the dependency scanner's entry in scanners",
           "x-epack-label": "Dependency alerts (%)",
-          "x-epack-summary": "Share of repositories with dependency vulnerability alerts on."
+          "x-epack-summary": "Share of repositories with dependency vulnerability alerts on.",
+          "x-epack-kind": "percent"
         },
         "secret_scanning_pct": {
           "type": ["number", "null"],
@@ -189,7 +224,8 @@
           "x-epack-replaced-by": {"schema": "evidencepack/vuln-scanning@v1", "path": "$.scanners[*].coverage_pct"},
           "description": "Percentage of repos with secret scanning enabled. In evidencepack/vuln-scanning@v1, the same value is the coverage_pct of the secret scanner's entry in scanners",
           "x-epack-label": "Secret scanning (%)",
-          "x-epack-summary": "Share of repositories with secret scanning on."
+          "x-epack-summary": "Share of repositories with secret scanning on.",
+          "x-epack-kind": "percent"
         },
         "code_scanning_pct": {
           "type": ["number", "null"],
@@ -199,11 +235,13 @@
           "x-epack-replaced-by": {"schema": "evidencepack/vuln-scanning@v1", "path": "$.scanners[*].coverage_pct"},
           "description": "Percentage of repos with code scanning (SAST) enabled. In evidencepack/vuln-scanning@v1, the same value is the coverage_pct of the code scanner's entry in scanners",
           "x-epack-label": "Code scanning (%)",
-          "x-epack-summary": "Share of repositories with code scanning on."
+          "x-epack-summary": "Share of repositories with code scanning on.",
+          "x-epack-kind": "percent"
         }
       },
       "x-epack-label": "Security features",
-      "x-epack-summary": "Coverage of the code-hosting security scanners."
+      "x-epack-summary": "Coverage of the code-hosting security scanners.",
+      "x-epack-topic": "vulnerability_management"
     }
   }
 }

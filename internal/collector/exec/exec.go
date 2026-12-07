@@ -81,6 +81,9 @@ type EnvInput struct {
 // Invocation is a prepared collector execution request.
 type Invocation struct {
 	ExecPath string
+	// Args are the arguments the collector runs with, such as --describe.
+	// A collection run passes none.
+	Args []string
 	// Env describes the collector's environment. Run builds it and takes the
 	// secret values it carries, to replace them in reported stderr.
 	Env EnvInput
@@ -224,6 +227,7 @@ func Run(ctx context.Context, inv Invocation) RunResult {
 
 	err := procexec.Run(execCtx, procexec.Spec{
 		Path:                inv.ExecPath,
+		Args:                inv.Args,
 		Env:                 BuildEnv(inv.Env),
 		Stdout:              stdoutWriter,
 		Stderr:              stderrWriter,

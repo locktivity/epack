@@ -690,6 +690,38 @@ Two documents are rendered from the verdicts. The Not Collected section of `docs
 
 `--write` puts both documents in place. `--check` writes nothing and fails when either differs from the verdicts, when an in-scope operation has no verdict, when an item names an operation the recordings call or the description lacks, or when a recorded request is neither described nor acknowledged. `-v` lists every exercised operation with the collector's names for it, and every verdict.
 
+### Collector Manifest
+
+A collector built on the SDK prints its manifest when it is run with `--describe`. It does not run a collection, and it needs no config or secrets. The manifest lists everything the collector can collect, so you can inspect a version or compare two versions without running them. Its schema is `evidencepack/collector-manifest@v1`, which `componentsdk.ManifestSchemaJSON` returns. It never contains a secret.
+
+| Field | Contents |
+|-------|----------|
+| `collector` | The collector's name, version, and commit. |
+| `description` | `CollectorSpec.Description`. |
+| `protocol_version` | The collector protocol version. |
+| `levels` | `CollectorSpec.Levels`. |
+| `settings` | `CollectorSpec.ConfigSchema`. |
+| `schemas` | The JSON Schema of every artifact the collector can write, with its `x-epack` keywords. The keys are the same as in `CollectorSpec.Schemas`, an artifact path or a schema ID. The SDK's schema is included for each normalized type in `writes`, with the collector's methods. |
+| `writes` | `CollectorSpec.Writes`, sorted. |
+
+`levels` comes from the collector's `docs/schema/levels.json`, which the collector embeds and sets as `CollectorSpec.Levels`. It has an entry for each of `trust`, `audit`, and `internal`. Each entry has a `question` the level is for, a `summary` of what its output contains, and an `access` list. `access` has the permissions, scopes, or roles the level needs in addition to the level below, so `trust` lists everything a trust run needs. A level that needs nothing more has `[]`.
+
+```json
+{
+  "trust": {"question": "Do they pass?", "summary": "Organization-wide settings and counts, with no user names.", "access": ["okta.users.read", "okta.policies.read"]},
+  "audit": {"question": "Where is the gap?", "summary": "Adds a row per user, app, and policy.", "access": ["okta.logs.read"]},
+  "internal": {"question": "Who or what specifically?", "summary": "Adds each user's factors and sign-in times.", "access": []}
+}
+```
+
+`--describe` exits 1 and prints each problem when a schema does not compile, when an `x-epack` keyword has a value that is not allowed, or when `levels` does not parse.
+
+The release workflow that the SDK scaffolds runs the Linux binary with `--describe` and saves the output as `<binary>.manifest.json`. It lists the file in `checksums.txt`. The release fails if `--describe` fails.
+
+`epack collector describe <name>` prints the manifest of the version pinned in the lockfile. It verifies the binary first, the same way `epack collector run` does. `--level` limits the fields to those collected at that level.
+
+`componentsdk.CompareManifests` compares two manifests. It lists the fields that were added, removed, moved to another level, redefined, or deprecated, and the percentages whose denominator changed. `epack-collector-diff` adds that list to a pull request's evidence diff under "What it collects". It reads the schemas from the build files of the two runs.
+
 ## Shadow Runs
 
 `epack shadow <collector>` previews what a new version of a collector would change before you upgrade. It runs the locked version, then the candidate, then the locked version again, each with the collector's config and secrets from `epack.yaml`. The candidate is a release of the collector's source (`--version v0.7.0`) or a local build (`--binary ./bin/epack-collector-aws`). It is locked, installed, and verified in a throwaway project under `.epack`, with the same Sigstore and digest checks as `epack lock` and `epack sync`. The project's lockfile does not change, and no pack is built. A local build runs with the collector's credentials but is not pinned in the project's lockfile, so strict production mode refuses it, as it refuses an unpinned binary in `epack collect`. A custom credential broker gets the same check as in `epack collect`.
@@ -1329,8 +1361,14 @@ A collector's JSON Schemas can say what a value means with `x-epack-*` keywords 
 | `x-epack-method` | One plain sentence on how this collector measures the value, such as `"Reads each S3 bucket's default encryption setting."` It goes in the collector's own schema, or for a normalized artifact in `CollectorSpec.Methods`, since the same normalized field is measured differently by each provider. The schema ships in the build file, so readers can show the sentence beside the value. |
 | `x-epack-label` | A label of a few words for the value, in sentence case, such as `"Disk encryption"`. Every field in the SDK's normalized schemas has one. |
 | `x-epack-summary` | One or two plain sentences on what the value counts or says, for a reviewer reading the pack, such as `"Share of devices where every volume is encrypted at rest."` |
-| `x-epack-goal` | The better value, where one is better. It is `true` or `false` on a true-or-false value, and `higher` or `lower` on a count. A percentage needs none, since its `x-epack-rounding` gives the direction. `floor` means higher is better, and `ceil` means lower is better. A value with no better direction, such as how many devices there are, has no goal. |
+| `x-epack-goal` | The better value, where one is better. It is `true` or `false` on a true-or-false value, and `higher` or `lower` on a count. `zero` is for a count or percentage that should be 0, such as accounts with no MFA, and it also means lower is better. A field whose `x-epack-kind` is `date` takes `later` or `earlier`, such as `later` on a certificate's expiry. A percentage needs none, since its `x-epack-rounding` gives the direction. `floor` means higher is better, and `ceil` means lower is better. A value with no better direction, such as how many devices there are, has no goal. |
 | `x-epack-replaced-by` | On a deprecated field, where its value is now: `{"schema": schema ID, "path": JSONPath, "same": true, "reason": text}`. `path` is absent on a block whose fields each name their own, and on a field nothing replaces. `same` is true when the new field holds the same value in the artifact from the same collector. A profile test can move to it as it is only when the schema stays the same. A test on another schema reads that schema's artifacts from every system, so it checks more than the old test did. Without `same`, the new field reads differently, such as a percentage of keys overdue in place of keys rotated. `reason` is one sentence on why the field moved, written for someone editing a profile, such as `"Scanner evidence now has the same shape in every system, so one test can cover all of them"`. A field with no `reason` of its own takes the nearest enclosing block's. Every deprecated field in the SDK's normalized schemas has one, with a reason. |
+| `x-epack-kind` | The type of value: `count`, `percent`, `status` (true or false), `date`, `identifier`, `enum`, or `text`. For a list, the kind goes on the item schema. For an object keyed by name, such as a count by operating system, it goes on the member schema. The `reference` check fails when a number or true-or-false value has no kind, or a kind that does not match its type. |
+| `x-epack-topic` | The security area the field is about: `identity_access`, `data_protection`, `logging_monitoring`, `vulnerability_management`, `change_management`, `network_security`, `backup_recovery`, or `configuration`. `context` is for a field that is not reviewed, such as an identifier, a timestamp, or a note about the collection run. A topic also applies to the fields under it that have no topic of their own. A topic inside a shared definition applies wherever the definition is used. The `reference` check fails when a number or true-or-false value has no topic of its own and none above it. |
+| `x-epack-source` | An https link to the vendor's documentation for the setting or object the field reports, such as `"https://help.okta.com/en-us/Content/Topics/Security/mfa/about-mfa.htm"`. |
+| `x-epack-on`, `x-epack-off` | Text for the true and false states of a true-or-false value, such as `"Required"` and `"Not required"`. |
+| `x-epack-personal` | `true` on a field that contains a person's name, email, or login. |
+| `x-epack-empty` | On a count, text for when the count is 0, such as `"No IAM users"`. It is shown in place of a percentage that has the count as its denominator. |
 
 A reference is a sibling property's name, an absolute JSON pointer such as `/summary/total`, or a relative one such as `1/total`: up one level from the object that holds the field, then `/total`. The annotations are read through `properties`, `patternProperties`, `additionalProperties`, `items`, `prefixItems`, local `$ref`s, and every `allOf`, `anyOf`, or `oneOf` branch that names the field.
 

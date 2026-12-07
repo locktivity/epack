@@ -43,6 +43,7 @@ func init() {
 		{name: "levels", afterBaseline: (*kit).checkLevels},
 		{name: "methods", afterBaseline: (*kit).checkMethods},
 		{name: "labels", afterBaseline: (*kit).checkLabels},
+		{name: "reference", afterBaseline: (*kit).checkReference},
 		{name: "normalized", afterBaseline: (*kit).checkNormalized},
 		{name: "paths", afterBaseline: (*kit).checkPaths},
 		{name: "writes", eachSuccess: func(k *kit, label string, _ Scenario, res componentsdk.InProcessResult, _ *network) {

@@ -1,7 +1,12 @@
-// Package schema embeds the JSON Schema of the collector's artifact, which
-// the collector checks its output against when it emits, the schema of its
-// config, which the SDK checks the config against before Run, and its trace
-// map, which the SDK writes into the build file of every pack.
+// Package schema embeds the collector's schema files:
+//
+//   - the JSON Schema of its artifact, which the collector checks its
+//     output against when it emits
+//   - the JSON Schema of its config, which the SDK checks the config
+//     against before Run
+//   - the description of each collection level, which --describe prints
+//   - its trace map, which the SDK writes into the build file of every
+//     pack
 package schema
 
 import _ "embed"
@@ -16,6 +21,13 @@ var Artifact []byte
 //
 //go:embed config.json
 var Config []byte
+
+// Levels is levels.json. It describes the trust, audit, and internal levels
+// and the access each one needs. --describe prints it in the collector's
+// manifest.
+//
+//go:embed levels.json
+var Levels []byte
 
 // TraceMap is the map in trace-map.json, which links each field of the
 // artifact to the calls and the code behind it. `make trace-map` rewrites it.

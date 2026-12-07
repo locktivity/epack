@@ -79,6 +79,12 @@ type CollectorSpec struct {
 	// config.
 	ConfigSchema []byte
 
+	// Levels describes the trust, audit, and internal levels. It is a JSON
+	// object with a LevelReference for each one, usually the collector's
+	// docs/schema/levels.json embedded with go:embed. --describe prints it
+	// in the manifest, and conformance requires it (COL-064).
+	Levels []byte
+
 	// Writes lists the schema IDs of the artifacts the collector can write,
 	// such as evidencepack/vcs-posture@v1. --capabilities and the build file
 	// publish it, so a reader can learn what a release writes without
@@ -254,8 +260,8 @@ func NewNetworkError(format string, args ...any) error {
 }
 
 // RunCollector executes the collector handler with full protocol compliance.
-// It handles --capabilities, --version, environment parsing, signal handling,
-// timeout, protocol envelope output, and proper exit codes.
+// It handles --capabilities, --describe, --version, environment parsing,
+// signal handling, timeout, protocol envelope output, and proper exit codes.
 // This function does not return.
 func RunCollector(spec CollectorSpec, handler CollectorHandler) {
 	os.Exit(runCollectorInternal(spec, handler))
@@ -292,6 +298,8 @@ func handleCollectorMetaFlags(spec CollectorSpec) (int, bool) {
 		switch arg {
 		case "--capabilities":
 			return outputCollectorCapabilities(spec), true
+		case "--describe":
+			return outputCollectorManifest(spec), true
 		case "--version":
 			fmt.Println(spec.Version)
 			return 0, true

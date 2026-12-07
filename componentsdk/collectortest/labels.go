@@ -1,11 +1,6 @@
 package collectortest
 
-import (
-	"fmt"
-	"strings"
-
-	"github.com/locktivity/epack/internal/outputcheck"
-)
+import "github.com/locktivity/epack/internal/outputcheck"
 
 // The labels check requires a label and a summary on each number and
 // true-or-false value an artifact holds, so a reviewer reading the pack can
@@ -40,14 +35,9 @@ func (k *kit) checkLabels() {
 			}
 		}
 		if len(missing) > 0 {
-			fields := sortedKeys(missing)
-			shown := fields[:min(len(fields), maxLabelFields)]
-			more := ""
-			if len(fields) > len(shown) {
-				more = fmt.Sprintf(", and %d more", len(fields)-len(shown))
-			}
-			k.violate("labels", path, "%s has no x-epack-label or x-epack-summary for %s%s. Add a label of a few words and "+
-				"one or two plain sentences on what each value means to the collector's schema", path, strings.Join(shown, ", "), more)
+			k.violate("labels", path, "%s has no x-epack-label or x-epack-summary for %s. Add a label of a few words and "+
+				"one or two plain sentences on what each value means to the collector's schema",
+				path, firstFew(sortedKeys(missing), maxLabelFields, ", "))
 		}
 		for _, field := range sortedKeys(goals) {
 			k.violate("labels", path, "%s %s: %s", path, field, goals[field])

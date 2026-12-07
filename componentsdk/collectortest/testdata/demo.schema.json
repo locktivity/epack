@@ -10,7 +10,9 @@
       "x-epack-method": "Reads the organization's MFA requirement.",
       "x-epack-label": "MFA required",
       "x-epack-summary": "Whether the organization requires MFA from every user.",
-      "x-epack-goal": true
+      "x-epack-goal": true,
+      "x-epack-kind": "status",
+      "x-epack-topic": "identity_access"
     },
     "users": {
       "type": ["integer", "null"],
@@ -18,6 +20,8 @@
       "x-epack-method": "Counts the users the user list returns, every page included.",
       "x-epack-label": "Users",
       "x-epack-summary": "Users in the organization.",
+      "x-epack-kind": "count",
+      "x-epack-topic": "identity_access",
       "x-epack-rollup": { "rows": "user_mfa", "as": "count" }
     },
     "mfa_pct": {
@@ -28,6 +32,8 @@
       "x-epack-method": "Divides the users with MFA on by users.",
       "x-epack-label": "MFA coverage",
       "x-epack-summary": "Share of users with MFA on.",
+      "x-epack-kind": "percent",
+      "x-epack-topic": "identity_access",
       "x-epack-rollup": { "rows": "user_mfa", "where": "/mfa", "as": "pct" }
     },
     "score": {
@@ -35,7 +41,9 @@
       "x-epack-method": "Reads the organization's security score.",
       "x-epack-label": "Security score",
       "x-epack-summary": "The security score the vendor gives the organization, from 0 to 100.",
-      "x-epack-goal": "higher"
+      "x-epack-goal": "higher",
+      "x-epack-kind": "count",
+      "x-epack-topic": "configuration"
     },
     "user_mfa": {
       "type": "array",
@@ -47,7 +55,7 @@
     "user": {
       "type": "object",
       "required": ["mfa"],
-      "properties": { "mfa": { "type": "boolean", "x-epack-label": "MFA on", "x-epack-summary": "Whether the user has MFA on.", "x-epack-goal": true } }
+      "properties": { "mfa": { "type": "boolean", "x-epack-label": "MFA on", "x-epack-summary": "Whether the user has MFA on.", "x-epack-goal": true, "x-epack-kind": "status", "x-epack-topic": "identity_access" } }
     }
   }
 }

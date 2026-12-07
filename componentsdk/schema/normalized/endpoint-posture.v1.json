@@ -8,24 +8,36 @@
       "description": "Version of this schema, always 1.0.0.",
       "type": "string",
       "pattern": "^1\\.\\d+\\.\\d+$",
-      "x-epack-label": "Schema version"
+      "x-epack-label": "Schema version",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "Output schema version this artifact was emitted at."
     },
     "collected_at": {
       "description": "When the collector read the provider, as an ISO 8601 timestamp.",
       "$ref": "#/$defs/timestamp",
-      "x-epack-label": "Collected at"
+      "x-epack-label": "Collected at",
+      "x-epack-kind": "date",
+      "x-epack-topic": "context",
+      "x-epack-summary": "When the collection ran. Device readings can be older; see each device's observation time."
     },
     "provider": {
       "description": "The device management or endpoint security product the readings come from.",
       "type": "string",
       "minLength": 1,
-      "x-epack-label": "Provider"
+      "x-epack-label": "Provider",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "The device management or endpoint security tool these readings came from."
     },
     "organization_id": {
       "type": "string",
       "x-epack-level": "audit",
       "description": "The provider's organization identifier",
-      "x-epack-label": "Organization"
+      "x-epack-label": "Organization",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "The provider tenant these readings describe."
     },
     "scope": {
       "type": "object",
@@ -35,32 +47,44 @@
           "type": ["boolean", "null"],
           "description": "Whether every device the provider lists was read. When false or null, fleet totals and percentages are left out. Null when the collector could not tell",
           "x-epack-label": "All devices collected",
-          "x-epack-summary": "Whether data was collected from every device listed in the provider."
+          "x-epack-summary": "Whether data was collected from every device listed in the provider.",
+          "x-epack-kind": "status",
+          "x-epack-topic": "context",
+          "x-epack-on": "Complete",
+          "x-epack-off": "Incomplete"
         },
         "observed_device_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Devices observed within max_observation_age_seconds",
           "x-epack-label": "Devices observed",
-          "x-epack-summary": "Devices that reported within the maximum reading age."
+          "x-epack-summary": "Devices that reported within the maximum reading age.",
+          "x-epack-kind": "count",
+          "x-epack-topic": "configuration"
         },
         "description": {
           "type": "string",
           "pattern": "^[a-z0-9_]+$",
           "description": "A fixed name for the scope, such as managed_devices",
-          "x-epack-label": "Scope name"
+          "x-epack-label": "Scope name",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "What population the readings cover, such as every device visible to the provider."
         },
         "max_observation_age_seconds": {
           "type": "integer",
           "minimum": 1,
           "description": "How recently a device must have reported to count",
           "x-epack-label": "Maximum reading age (seconds)",
-          "x-epack-summary": "How recently, in seconds, a device must have reported for its reading to count."
+          "x-epack-summary": "How recently, in seconds, a device must have reported for its reading to count.",
+          "x-epack-kind": "count",
+          "x-epack-topic": "context"
         }
       },
       "additionalProperties": false,
       "x-epack-label": "Scope",
-      "x-epack-summary": "Which devices these readings cover and how current they must be."
+      "x-epack-summary": "Which devices these readings cover and how current they must be.",
+      "x-epack-topic": "context"
     },
     "fleet": {
       "type": "object",
@@ -69,28 +93,33 @@
           "type": ["boolean", "null"],
           "description": "Whether the fleet has any devices in scope. When false, the percentages have no devices to count",
           "x-epack-label": "Devices present",
-          "x-epack-summary": "Whether the fleet has any devices in scope."
+          "x-epack-summary": "Whether the fleet has any devices in scope.",
+          "x-epack-kind": "status"
         },
         "device_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Devices in scope, as scope describes them. The fleet percentages count these, and each device row's in_scope says whether it is one of them.",
           "x-epack-label": "Devices in scope",
-          "x-epack-summary": "Devices in scope."
+          "x-epack-summary": "Devices in scope.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No devices in scope"
         },
         "managed_device_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Devices in scope that the provider manages",
           "x-epack-label": "Managed devices",
-          "x-epack-summary": "Devices in scope that are managed through the provider."
+          "x-epack-summary": "Devices in scope that are managed through the provider.",
+          "x-epack-kind": "count"
         },
         "mdm_enrolled_device_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Devices in scope with affirmative evidence of MDM enrollment",
           "x-epack-label": "MDM-enrolled devices",
-          "x-epack-summary": "Devices in scope that are confirmed enrolled in MDM."
+          "x-epack-summary": "Devices in scope that are confirmed enrolled in MDM.",
+          "x-epack-kind": "count"
         },
         "mdm_enrolled_pct": {
           "$ref": "#/$defs/pct",
@@ -100,7 +129,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices in scope with affirmative evidence of MDM enrollment. Null when there are no devices",
           "x-epack-label": "MDM enrollment",
-          "x-epack-summary": "Share of devices in scope that are confirmed enrolled in MDM."
+          "x-epack-summary": "Share of devices in scope that are confirmed enrolled in MDM.",
+          "x-epack-kind": "percent"
         },
         "devices_by_os": {
           "type": "object",
@@ -110,7 +140,8 @@
           "additionalProperties": {
             "$ref": "#/$defs/count",
             "x-epack-label": "Devices in this OS family",
-            "x-epack-summary": "Devices in scope with this OS family."
+            "x-epack-summary": "Devices in scope with this OS family.",
+            "x-epack-kind": "count"
           },
           "x-epack-level": "audit",
           "description": "Devices in scope by operating system family",
@@ -120,7 +151,8 @@
       },
       "additionalProperties": false,
       "x-epack-label": "Fleet",
-      "x-epack-summary": "Totals for the devices in scope."
+      "x-epack-summary": "Totals for the devices in scope.",
+      "x-epack-topic": "configuration"
     },
     "compliance": {
       "type": "object",
@@ -131,22 +163,32 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where the provider's or a baseline's compliance verdict passes, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"compliance.compliant_pct\"] counts the devices by outcome",
           "x-epack-label": "Compliant devices",
-          "x-epack-summary": "Share of evaluated devices that pass the provider's compliance check or a named baseline."
+          "x-epack-summary": "Share of evaluated devices that pass the provider's compliance check or a named baseline.",
+          "x-epack-kind": "percent"
         },
         "basis": {
           "description": "Where the compliance verdict comes from: provider_reported when the provider decides it, or baseline_evaluation when the collector checks each device against the named baseline.",
           "enum": ["provider_reported", "baseline_evaluation"],
-          "x-epack-label": "Compliance basis"
+          "x-epack-label": "Compliance basis",
+          "x-epack-kind": "enum",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Whether compliance was reported by the provider or evaluated against a baseline."
         },
         "baseline_id": {
           "description": "The baseline the collector checks devices against when the basis is baseline_evaluation.",
           "type": "string",
-          "x-epack-label": "Compliance baseline"
+          "x-epack-label": "Compliance baseline",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "The criteria devices were assessed against."
         },
         "baseline_version": {
           "description": "The version of that compliance baseline.",
           "type": "string",
-          "x-epack-label": "Compliance baseline version"
+          "x-epack-label": "Compliance baseline version",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Version of the compliance criteria."
         }
       },
       "dependentRequired": {
@@ -154,7 +196,8 @@
       },
       "additionalProperties": false,
       "x-epack-label": "Compliance",
-      "x-epack-summary": "Device compliance with the provider's policy or a named baseline."
+      "x-epack-summary": "Device compliance with the provider's policy or a named baseline.",
+      "x-epack-topic": "configuration"
     },
     "hardening": {
       "type": "object",
@@ -165,7 +208,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where every volume is encrypted at rest, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"hardening.disk_encryption_pct\"] counts the devices by outcome",
           "x-epack-label": "Disk encryption",
-          "x-epack-summary": "Share of evaluated devices with every volume encrypted at rest."
+          "x-epack-summary": "Share of evaluated devices with every volume encrypted at rest.",
+          "x-epack-kind": "percent"
         },
         "screen_lock_compliant_pct": {
           "$ref": "#/$defs/pct",
@@ -173,7 +217,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where the screen lock setting meets policy, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"hardening.screen_lock_compliant_pct\"] counts the devices by outcome",
           "x-epack-label": "Screen lock",
-          "x-epack-summary": "Share of evaluated devices whose screen lock setting meets policy."
+          "x-epack-summary": "Share of evaluated devices whose screen lock setting meets policy.",
+          "x-epack-kind": "percent"
         },
         "firewall_enabled_pct": {
           "$ref": "#/$defs/pct",
@@ -181,12 +226,14 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where the host firewall is on, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"hardening.firewall_enabled_pct\"] counts the devices by outcome",
           "x-epack-label": "Firewall enabled",
-          "x-epack-summary": "Share of evaluated devices with the host firewall turned on."
+          "x-epack-summary": "Share of evaluated devices with the host firewall turned on.",
+          "x-epack-kind": "percent"
         }
       },
       "additionalProperties": false,
       "x-epack-label": "Hardening",
-      "x-epack-summary": "Device security settings."
+      "x-epack-summary": "Device security settings.",
+      "x-epack-topic": "configuration"
     },
     "patching": {
       "type": "object",
@@ -197,7 +244,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where the operating system version still gets security updates, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"patching.os_supported_pct\"] counts the devices by outcome",
           "x-epack-label": "Supported OS",
-          "x-epack-summary": "Share of evaluated devices running an OS version that still gets security updates."
+          "x-epack-summary": "Share of evaluated devices running an OS version that still gets security updates.",
+          "x-epack-kind": "percent"
         },
         "os_baseline_compliant_pct": {
           "$ref": "#/$defs/pct",
@@ -205,7 +253,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where the operating system meets the named baseline, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"patching.os_baseline_compliant_pct\"] counts the devices by outcome",
           "x-epack-label": "OS baseline met",
-          "x-epack-summary": "Share of evaluated devices whose OS meets the named baseline."
+          "x-epack-summary": "Share of evaluated devices whose OS meets the named baseline.",
+          "x-epack-kind": "percent"
         },
         "unsupported_os_count": {
           "$ref": "#/$defs/count",
@@ -213,17 +262,24 @@
           "description": "Devices whose operating system version no longer gets security updates",
           "x-epack-label": "Unsupported OS",
           "x-epack-summary": "Devices whose OS version no longer gets security updates.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "baseline_id": {
           "description": "The named OS baseline that os_baseline_compliant_pct checks devices against.",
           "type": "string",
-          "x-epack-label": "OS baseline"
+          "x-epack-label": "OS baseline",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "The OS and patch criteria devices were assessed against."
         },
         "baseline_version": {
           "description": "The version of that OS baseline.",
           "type": "string",
-          "x-epack-label": "OS baseline version"
+          "x-epack-label": "OS baseline version",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Version of the OS and patch criteria."
         }
       },
       "dependentRequired": {
@@ -231,7 +287,8 @@
       },
       "additionalProperties": false,
       "x-epack-label": "Patching",
-      "x-epack-summary": "OS support and patch level."
+      "x-epack-summary": "OS support and patch level.",
+      "x-epack-topic": "vulnerability_management"
     },
     "protection": {
       "type": "object",
@@ -242,7 +299,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where anti-malware is installed, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"protection.antimalware_installed_pct\"] counts the devices by outcome",
           "x-epack-label": "Antimalware installed",
-          "x-epack-summary": "Share of evaluated devices with antimalware installed."
+          "x-epack-summary": "Share of evaluated devices with antimalware installed.",
+          "x-epack-kind": "percent"
         },
         "antimalware_healthy_pct": {
           "$ref": "#/$defs/pct",
@@ -250,7 +308,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where anti-malware is installed, running, and current, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"protection.antimalware_healthy_pct\"] counts the devices by outcome",
           "x-epack-label": "Antimalware healthy",
-          "x-epack-summary": "Share of evaluated devices where antimalware is running and up to date."
+          "x-epack-summary": "Share of evaluated devices where antimalware is running and up to date.",
+          "x-epack-kind": "percent"
         },
         "edr_installed_pct": {
           "$ref": "#/$defs/pct",
@@ -258,7 +317,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where an EDR agent is installed, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"protection.edr_installed_pct\"] counts the devices by outcome",
           "x-epack-label": "EDR installed",
-          "x-epack-summary": "Share of evaluated devices with an EDR agent installed."
+          "x-epack-summary": "Share of evaluated devices with an EDR agent installed.",
+          "x-epack-kind": "percent"
         },
         "edr_healthy_pct": {
           "$ref": "#/$defs/pct",
@@ -266,12 +326,14 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of devices where an EDR agent is installed, running, and reporting, out of the devices whose reading passed or failed. Devices that are unknown or not applicable are left out. At the audit level, metric_coverage[\"protection.edr_healthy_pct\"] counts the devices by outcome",
           "x-epack-label": "EDR healthy",
-          "x-epack-summary": "Share of evaluated devices where an EDR agent is running and reporting."
+          "x-epack-summary": "Share of evaluated devices where an EDR agent is running and reporting.",
+          "x-epack-kind": "percent"
         }
       },
       "additionalProperties": false,
       "x-epack-label": "Threat protection",
-      "x-epack-summary": "Antimalware and endpoint detection and response (EDR) coverage."
+      "x-epack-summary": "Antimalware and endpoint detection and response (EDR) coverage.",
+      "x-epack-topic": "vulnerability_management"
     },
     "metric_coverage": {
       "type": "object",
@@ -285,7 +347,8 @@
       "x-epack-level": "audit",
       "description": "Counts of devices for each percentage, by whether the device passed, failed, could not be read, or does not apply",
       "x-epack-label": "Reading coverage",
-      "x-epack-summary": "Device counts behind each percentage, by outcome."
+      "x-epack-summary": "Device counts behind each percentage, by outcome.",
+      "x-epack-topic": "context"
     },
     "availability": {
       "type": "array",
@@ -297,25 +360,34 @@
             "description": "The metric this entry explains, named as in metric_coverage, such as hardening.screen_lock_compliant_pct.",
             "type": "string",
             "minLength": 1,
-            "x-epack-label": "Metric"
+            "x-epack-label": "Metric",
+            "x-epack-kind": "identifier",
+            "x-epack-summary": "The metric this entry explains, such as hardening.screen_lock_compliant_pct.",
+            "x-epack-topic": "configuration"
           },
           "reason": {
             "enum": ["unsupported", "not_read", "permission_denied", "not_configured", "stale", "partial", "source_error"],
             "x-epack-label": "Reason",
-            "description": "unsupported when the vendor never reports the metric, and not_read when the vendor reports it but the collector does not read it"
+            "description": "unsupported when the vendor never reports the metric, and not_read when the vendor reports it but the collector does not read it",
+            "x-epack-summary": "unsupported when the vendor never reports the metric, and not_read when the vendor reports it but the collector does not read it.",
+            "x-epack-topic": "configuration"
           },
           "message": {
             "description": "A sentence that explains the reason, such as which vendor API reports the metric.",
             "type": "string",
             "maxLength": 200,
-            "x-epack-label": "Details"
+            "x-epack-label": "Details",
+            "x-epack-kind": "identifier",
+            "x-epack-summary": "A sentence that explains the reason, such as which vendor API reports the metric.",
+            "x-epack-topic": "configuration"
           }
         },
         "additionalProperties": false
       },
       "description": "Why a metric has no reading, by path",
       "x-epack-label": "Unavailable readings",
-      "x-epack-summary": "Metrics that have no reading, with the reason for each."
+      "x-epack-summary": "Metrics that have no reading, with the reason for each.",
+      "x-epack-topic": "context"
     },
     "devices": {
       "type": "array",
@@ -324,7 +396,8 @@
       },
       "x-epack-level": "audit",
       "x-epack-label": "Devices",
-      "x-epack-summary": "Readings for each device."
+      "x-epack-summary": "Readings for each device.",
+      "x-epack-topic": "configuration"
     }
   },
   "allOf": [
@@ -566,23 +639,27 @@
         "passing_device_count": {
           "$ref": "#/$defs/count",
           "x-epack-label": "Passing devices",
-          "x-epack-summary": "Devices whose reading passed for this percentage."
+          "x-epack-summary": "Devices whose reading passed for this percentage.",
+          "x-epack-kind": "count"
         },
         "failing_device_count": {
           "$ref": "#/$defs/count",
           "x-epack-label": "Failing devices",
           "x-epack-summary": "Devices whose reading failed for this percentage.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "lower",
+          "x-epack-kind": "count"
         },
         "unknown_device_count": {
           "$ref": "#/$defs/count",
           "x-epack-label": "Devices with no reading",
-          "x-epack-summary": "Devices that could not be read for this percentage."
+          "x-epack-summary": "Devices that could not be read for this percentage.",
+          "x-epack-kind": "count"
         },
         "not_applicable_device_count": {
           "$ref": "#/$defs/count",
           "x-epack-label": "Devices not applicable",
-          "x-epack-summary": "Devices that this percentage does not apply to."
+          "x-epack-summary": "Devices that this percentage does not apply to.",
+          "x-epack-kind": "count"
         }
       },
       "additionalProperties": false
@@ -597,12 +674,18 @@
         "state": {
           "description": "The device's result for this control: pass, fail, unknown when there is no usable reading, or not_applicable when the control does not apply to the device.",
           "enum": ["pass", "fail", "unknown", "not_applicable"],
-          "x-epack-label": "Result"
+          "x-epack-label": "Result",
+          "x-epack-kind": "enum",
+          "x-epack-summary": "Pass, fail, unknown, or not applicable. Unknown means no usable reading.",
+          "x-epack-topic": "configuration"
         },
         "observed_at": {
           "description": "When the reading behind this result was taken.",
           "$ref": "#/$defs/timestamp",
-          "x-epack-label": "Observed at"
+          "x-epack-label": "Observed at",
+          "x-epack-kind": "date",
+          "x-epack-topic": "context",
+          "x-epack-summary": "When the device reported this reading. Absent when the source gives no time."
         }
       },
       "additionalProperties": false
@@ -615,27 +698,42 @@
           "description": "The provider's identifier for the device.",
           "type": "string",
           "minLength": 1,
-          "x-epack-label": "Device ID"
+          "x-epack-label": "Device ID",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "The provider's identifier for the device."
         },
         "hostname": {
           "description": "The device's hostname, as the provider reports it.",
           "type": "string",
-          "x-epack-label": "Hostname"
+          "x-epack-label": "Hostname",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "The device name."
         },
         "os_family": {
           "description": "The device's operating system family.",
           "$ref": "#/$defs/os_family",
-          "x-epack-label": "OS family"
+          "x-epack-label": "OS family",
+          "x-epack-kind": "enum",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Operating system family: Windows, macOS, Linux, iOS, iPadOS, Android, ChromeOS, other, or unknown."
         },
         "os_name": {
           "description": "The operating system's name, as the provider reports it.",
           "type": "string",
-          "x-epack-label": "OS name"
+          "x-epack-label": "OS name",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Operating system name as reported."
         },
         "os_version": {
           "description": "The operating system's version, as the provider reports it.",
           "type": "string",
-          "x-epack-label": "OS version"
+          "x-epack-label": "OS version",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Operating system version as reported."
         },
         "assigned_user": {
           "type": "object",
@@ -644,36 +742,57 @@
             "user_id": {
               "description": "The provider's identifier for the device's primary user.",
               "type": "string",
-              "x-epack-label": "Primary user ID"
+              "x-epack-label": "Primary user ID",
+              "x-epack-kind": "identifier",
+              "x-epack-topic": "context",
+              "x-epack-summary": "The provider's identifier for the primary user."
             },
             "login": {
               "description": "The primary user's sign-in name.",
               "type": "string",
-              "x-epack-label": "Primary user login"
+              "x-epack-label": "Primary user login",
+              "x-epack-kind": "identifier",
+              "x-epack-topic": "context",
+              "x-epack-summary": "The primary user's sign-in name."
             }
           },
           "additionalProperties": false,
-          "x-epack-label": "Primary user"
+          "x-epack-label": "Primary user",
+          "x-epack-topic": "context",
+          "x-epack-summary": "The user the provider records as this device's primary user."
         },
         "management_state": {
           "description": "Whether the provider manages the device: managed, unmanaged, retired, or unknown when the provider does not say.",
           "enum": ["managed", "unmanaged", "retired", "unknown"],
-          "x-epack-label": "Management state"
+          "x-epack-label": "Management state",
+          "x-epack-kind": "enum",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Whether the device is managed, unmanaged, retired, or unknown."
         },
         "in_scope": {
           "type": "boolean",
           "x-epack-label": "In scope",
-          "x-epack-summary": "Whether the device counts toward the fleet readings."
+          "x-epack-summary": "Whether the device counts toward the fleet readings.",
+          "x-epack-kind": "status",
+          "x-epack-topic": "context",
+          "x-epack-on": "In scope",
+          "x-epack-off": "Excluded"
         },
         "created_at": {
           "description": "When the provider first recorded the device.",
           "$ref": "#/$defs/timestamp",
-          "x-epack-label": "Record created"
+          "x-epack-label": "Record created",
+          "x-epack-kind": "date",
+          "x-epack-topic": "context",
+          "x-epack-summary": "When the provider created the device record."
         },
         "last_seen_at": {
           "description": "When the device last reported to the provider.",
           "$ref": "#/$defs/timestamp",
-          "x-epack-label": "Last seen"
+          "x-epack-label": "Last seen",
+          "x-epack-kind": "date",
+          "x-epack-topic": "context",
+          "x-epack-summary": "When the device last checked in with the provider."
         },
         "controls": {
           "type": "object",
@@ -682,10 +801,12 @@
           },
           "additionalProperties": {
             "$ref": "#/$defs/control",
-            "x-epack-label": "Control reading"
+            "x-epack-label": "Control reading",
+            "x-epack-topic": "context"
           },
           "x-epack-label": "Controls",
-          "x-epack-summary": "This device's reading for each control."
+          "x-epack-summary": "This device's reading for each control.",
+          "x-epack-topic": "context"
         },
         "local_admin_accounts": {
           "type": "array",
@@ -695,12 +816,18 @@
               "account_id": {
                 "description": "The provider's identifier for the local account.",
                 "type": "string",
-                "x-epack-label": "Account ID"
+                "x-epack-label": "Account ID",
+                "x-epack-kind": "identifier",
+                "x-epack-topic": "context",
+                "x-epack-summary": "The account's identifier on the device."
               },
               "username": {
                 "description": "The local account's username on the device.",
                 "type": "string",
-                "x-epack-label": "Username"
+                "x-epack-label": "Username",
+                "x-epack-kind": "identifier",
+                "x-epack-topic": "context",
+                "x-epack-summary": "The account's username on the device."
               }
             },
             "additionalProperties": false
@@ -718,37 +845,49 @@
               "finding_id": {
                 "description": "The provider's identifier for this finding.",
                 "type": "string",
-                "x-epack-label": "Finding ID"
+                "x-epack-label": "Finding ID",
+                "x-epack-kind": "identifier",
+                "x-epack-summary": "The provider's identifier for this finding."
               },
               "control": {
                 "description": "The control the finding is about.",
                 "$ref": "#/$defs/control_key",
-                "x-epack-label": "Control"
+                "x-epack-label": "Control",
+                "x-epack-summary": "The control the finding is about."
               },
               "status": {
                 "description": "Whether the issue is still open or has been resolved, or unknown when the provider does not say.",
                 "enum": ["open", "resolved", "unknown"],
-                "x-epack-label": "Finding status"
+                "x-epack-label": "Finding status",
+                "x-epack-summary": "Whether the issue is still open or has been resolved, or unknown when the provider doesn't say."
               },
               "first_seen_at": {
                 "description": "When the issue was first recorded.",
                 "$ref": "#/$defs/timestamp",
-                "x-epack-label": "First seen"
+                "x-epack-label": "First seen",
+                "x-epack-kind": "date",
+                "x-epack-summary": "When the issue was first recorded."
               },
               "last_seen_at": {
                 "description": "When the issue was last seen.",
                 "$ref": "#/$defs/timestamp",
-                "x-epack-label": "Last seen"
+                "x-epack-label": "Last seen",
+                "x-epack-kind": "date",
+                "x-epack-summary": "When the issue was last seen."
               },
               "resolved_at": {
                 "description": "When the issue was resolved. Absent while it is open.",
                 "$ref": "#/$defs/timestamp",
-                "x-epack-label": "Resolved"
+                "x-epack-label": "Resolved",
+                "x-epack-kind": "date",
+                "x-epack-summary": "When the issue was resolved. Blank while it is open."
               },
               "reason_code": {
                 "description": "The provider's code for why the control failed on this device.",
                 "type": "string",
-                "x-epack-label": "Reason code"
+                "x-epack-label": "Reason code",
+                "x-epack-kind": "identifier",
+                "x-epack-summary": "The provider's code for why the control failed on this device."
               }
             },
             "additionalProperties": false
@@ -765,30 +904,36 @@
               "kind": {
                 "description": "The kind of protection the module provides.",
                 "enum": ["antimalware", "edr", "firewall", "device_control"],
-                "x-epack-label": "Module type"
+                "x-epack-label": "Module type",
+                "x-epack-summary": "The kind of protection the module provides."
               },
               "installed": {
                 "type": "boolean",
                 "x-epack-label": "Module installed",
                 "x-epack-summary": "Whether the module is installed on the device.",
-                "x-epack-goal": true
+                "x-epack-goal": true,
+                "x-epack-kind": "status"
               },
               "enabled": {
                 "type": "boolean",
                 "x-epack-label": "Module enabled",
                 "x-epack-summary": "Whether the module is turned on.",
-                "x-epack-goal": true
+                "x-epack-goal": true,
+                "x-epack-kind": "status"
               },
               "healthy": {
                 "type": "boolean",
                 "x-epack-label": "Module healthy",
                 "x-epack-summary": "Whether the module is running and working normally.",
-                "x-epack-goal": true
+                "x-epack-goal": true,
+                "x-epack-kind": "status"
               },
               "observed_at": {
                 "description": "When the module's state was last reported.",
                 "$ref": "#/$defs/timestamp",
-                "x-epack-label": "Observed at"
+                "x-epack-label": "Observed at",
+                "x-epack-kind": "date",
+                "x-epack-summary": "When the module's state was last reported."
               }
             },
             "additionalProperties": false

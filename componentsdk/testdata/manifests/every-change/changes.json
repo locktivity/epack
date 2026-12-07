@@ -1,0 +1,51 @@
+{
+  "added": [
+    {
+      "artifact": "artifacts/demo.json",
+      "pointer": "/added",
+      "label": "Added",
+      "level": "internal"
+    }
+  ],
+  "removed": [
+    {
+      "artifact": "artifacts/demo.json",
+      "pointer": "/gone",
+      "label": "Gone",
+      "level": "trust"
+    }
+  ],
+  "moved": [
+    {
+      "artifact": "artifacts/demo.json",
+      "pointer": "/moves",
+      "label": "Moves",
+      "from": "trust",
+      "to": "audit"
+    }
+  ],
+  "redefined": [
+    {
+      "artifact": "artifacts/demo.json",
+      "pointer": "/redefined",
+      "label": "Redefined",
+      "from": "Counts users with MFA.",
+      "to": "Counts users with phishing-resistant MFA."
+    }
+  ],
+  "denominators": [
+    {
+      "artifact": "artifacts/demo.json",
+      "pointer": "/pct",
+      "label": "Share",
+      "to": "kept"
+    }
+  ],
+  "deprecated": [
+    {
+      "artifact": "artifacts/demo.json",
+      "pointer": "/old_name",
+      "label": "Old name"
+    }
+  ]
+}

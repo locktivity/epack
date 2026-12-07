@@ -1,0 +1,296 @@
+{
+  "added": [
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/api_tokens/inventory",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/api_tokens/recently_used_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/api_tokens/total_active_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/apps/inventory",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/apps/inventory_dropped",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/apps/inventory_truncated",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/collected_at_level",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/device_access/policies",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/diagnostics/warnings",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/groups/count_by_source",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/groups/inventory",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/groups/total_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/groups/truncated_memberships",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/groups/truncated_memberships_dropped",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/hooks/active_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/hooks/event_hook_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/hooks/event_hooks",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/hooks/inactive_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/hooks/inline_hook_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/hooks/inline_hooks",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/identity_providers/count_by_protocol",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/identity_providers/inventory",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/identity_providers/total_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/network_zones/count_by_type",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/network_zones/gateway_zone_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/network_zones/inventory",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/network_zones/proxy_zone_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/network_zones/total_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/org_settings/notification_contact_logins",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/org_settings/self_service_recovery_enabled",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/org_settings/status",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/org_settings/subdomain",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/policy/policies",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/posture/mfa_disabled_users_count",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/posture/per_factor_type/*/enrolled_users",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/posture/per_factor_type/*/factor_type",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/privileged_access/custom_roles",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/privileged_access/inventory",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/system_log/count_by_category",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/system_log/events",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/system_log/newest_event_id",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/system_log/oldest_event_id",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/system_log/truncated",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/system_log/window_days",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/created_at",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/factors",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/group_ids",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/last_login_at",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/last_updated_at",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/login",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/password_changed_at",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/status",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/status_changed_at",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory/*/user_type",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory_dropped",
+      "level": "trust"
+    },
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/users/inventory_truncated",
+      "level": "trust"
+    }
+  ],
+  "removed": [],
+  "moved": [],
+  "redefined": [
+    {
+      "artifact": "artifacts/okta.json",
+      "pointer": "/posture/mfa_phishing_resistant",
+      "from": "Percentage of users with phishing-resistant MFA (WebAuthn/FIDO2)",
+      "to": "Percentage of users with phishing-resistant MFA (WebAuthn/FIDO2, U2F, or Okta FastPass)"
+    }
+  ],
+  "denominators": [],
+  "deprecated": []
+}

@@ -42,14 +42,9 @@ func (k *kit) checkOrder() {
 		if len(moved) == 0 {
 			continue
 		}
-		shown := moved[:min(len(moved), maxOrderChanges)]
-		more := ""
-		if len(moved) > len(shown) {
-			more = fmt.Sprintf(", and %d more", len(moved)-len(shown))
-		}
-		k.violate("order", op.Name, "reversing the lists in %s's answers changed %s%s. A value must not depend on the order a vendor lists things in. "+
+		k.violate("order", op.Name, "reversing the lists in %s's answers changed %s. A value must not depend on the order a vendor lists things in. "+
 			"Read the field that sets the order, such as a priority or a date, or waive %s as ordered if the vendor documents its order",
-			op.Name, strings.Join(shown, "; "), more, op.Name)
+			op.Name, firstFew(moved, maxOrderChanges, "; "), op.Name)
 	}
 }
 

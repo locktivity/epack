@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/locktivity/epack/componentsdk"
 	"github.com/locktivity/epack/internal/procexec"
 )
 
@@ -104,6 +105,31 @@ func (r *Runner) testCollectorCapabilities(ctx context.Context) {
 		r.fail("COL-063", "capabilities have no description")
 	}
 	r.testSuiteRecord(caps["suites"], time.Now())
+	r.testCollectorDescribe(ctx)
+}
+
+// testCollectorDescribe checks COL-064. --describe must print a manifest
+// that has a question, a summary, and an access list for each level.
+func (r *Runner) testCollectorDescribe(ctx context.Context) {
+	result := r.exec(ctx, []string{"--describe"}, nil, nil)
+	var manifest struct {
+		Schema string          `json:"schema"`
+		Levels json.RawMessage `json:"levels"`
+	}
+	switch {
+	case result.ExitCode != 0:
+		r.fail("COL-064", fmt.Sprintf("--describe exited %d: %s", result.ExitCode, lastLine(result.Stderr)))
+	case json.Unmarshal(result.Stdout, &manifest) != nil || manifest.Schema != componentsdk.ManifestSchema:
+		r.fail("COL-064", "--describe did not print one JSON object with the schema "+componentsdk.ManifestSchema)
+	case len(manifest.Levels) == 0 || string(manifest.Levels) == "null":
+		r.fail("COL-064", "the manifest has no levels. Set CollectorSpec.Levels to the collector's docs/schema/levels.json")
+	default:
+		if _, err := componentsdk.ParseLevels(manifest.Levels); err != nil {
+			r.fail("COL-064", err.Error())
+			return
+		}
+		r.pass("COL-064")
+	}
 }
 
 // collectorEnv is the environment for a run that should collect: the

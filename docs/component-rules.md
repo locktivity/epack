@@ -84,6 +84,7 @@ Collectors gather evidence from external systems and output structured JSON.
 | COL-061 | MUST | Implement `--version` flag returning version string | `conformance`, `sdk:RunCollector` |
 | COL-062 | MUST | Capabilities include `kind`, `name`, `version`, `protocol_version` fields | `conformance`, `sdk:RunCollector` |
 | COL-063 | SHOULD | Capabilities include `description` field | `conformance`, `sdk:RunCollector` |
+| COL-064 | MUST | Implement `--describe` flag printing the collector manifest, with a question, summary, and access list for each level | `conformance`, `sdk:RunCollector` |
 
 **Capabilities format:**
 ```json
@@ -210,6 +211,7 @@ The test kit's fault matrix fails each operation on its first, a middle, and its
 | COL-098 | MUST | Write no gap, advice, warning, or failure message with a run of characters redaction hides as a possible secret | `kit:redaction` |
 | COL-099 | MUST | Name no resource, person, or account from the run in fix or choice advice | `kit:guidance` |
 | COL-100 | MUST | Read no value outside the collector's vocabularies without handling it | `kit:vocabulary` |
+| COL-115 | MUST | Give every number and boolean an `x-epack-kind` that matches its type and an `x-epack-topic`, on the field or on an object that contains it, and use only allowed values for `x-epack` keywords | `kit:reference` |
 
 ### 2.10 Reads
 
@@ -800,7 +802,7 @@ Name variables that hold a credential, not a path to one: a canary path printed 
 
 COL-031 sends SIGTERM at the collector's first `epack_progress` line, when it is mid-collection, or 5 seconds after start for a collector that reports no progress. It fails when SIGTERM kills the collector, which means it installed no handler, and when the collector is still running 5 seconds after the signal. COL-030 fails when any run is stopped at `--timeout`.
 
-COL-060 to COL-063 run `--version` and `--capabilities`. The capabilities of an SDK collector list the test kit suites its trace map keeps, so COL-110, COL-113, and COL-114 read them there and need no credentials: a CI run with `--secret` canaries checks them too. COL-110 fails a collector whose capabilities list no suite, which means its trace map has none or it predates them, and a suite that declares no operations or runs no scenario. COL-113 fails when no suite replays a recording, as a fresh scaffold does until the developer records the sandbox, unless a suite waives the recording with `WaiveRecording`, the sandbox it stands for, a reason, and an expiry; then it passes and its message reports the waiver, and it fails again when the waiver lapses. The kit reports a recording waiver once the suite does replay a recording. COL-114 fails a waiver with no reason, one whose expiry is not a date, and one that has lapsed. The messages name the fix: `epack sdk map` and a commit of the map, `Suite.Operations`, `collectortest.Record`, or the waiver to renew or remove.
+COL-060 to COL-063 run `--version` and `--capabilities`, and COL-064 runs `--describe` and checks the levels in the manifest. The capabilities of an SDK collector list the test kit suites its trace map keeps, so COL-110, COL-113, and COL-114 read them there and need no credentials: a CI run with `--secret` canaries checks them too. COL-110 fails a collector whose capabilities list no suite, which means its trace map has none or it predates them, and a suite that declares no operations or runs no scenario. COL-113 fails when no suite replays a recording, as a fresh scaffold does until the developer records the sandbox, unless a suite waives the recording with `WaiveRecording`, the sandbox it stands for, a reason, and an expiry; then it passes and its message reports the waiver, and it fails again when the waiver lapses. The kit reports a recording waiver once the suite does replay a recording. COL-114 fails a waiver with no reason, one whose expiry is not a date, and one that has lapsed. The messages name the fix: `epack sdk map` and a commit of the map, `Suite.Operations`, `collectortest.Record`, or the waiver to renew or remove.
 
 To achieve full conformance, components must pass all testable requirements. Skipped tests do not count as failures.
 
@@ -814,7 +816,7 @@ Every rule in sections 1 and 2 applies to collectors, so this table is the sum o
 
 | Level | Count | IDs |
 |-------|-------|-----|
-| MUST | 66 | C-001, C-002, C-003, C-010, C-011, C-012, C-020, C-021, C-023, C-030, C-031, C-033, COL-001, COL-005, COL-006, COL-010, COL-011, COL-020, COL-021, COL-023, COL-030, COL-031, COL-033, COL-034, COL-035, COL-040, COL-052, COL-060, COL-061, COL-062, COL-071, COL-072, COL-073, COL-075, COL-079, COL-080, COL-081, COL-082, COL-083, COL-084, COL-085, COL-087, COL-088, COL-089, COL-090, COL-091, COL-092, COL-093, COL-094, COL-095, COL-096, COL-097, COL-098, COL-099, COL-100, COL-101, COL-102, COL-103, COL-104, COL-105, COL-107, COL-110, COL-111, COL-112, COL-113, COL-114 |
+| MUST | 68 | C-001, C-002, C-003, C-010, C-011, C-012, C-020, C-021, C-023, C-030, C-031, C-033, COL-001, COL-005, COL-006, COL-010, COL-011, COL-020, COL-021, COL-023, COL-030, COL-031, COL-033, COL-034, COL-035, COL-040, COL-052, COL-060, COL-061, COL-062, COL-064, COL-071, COL-072, COL-073, COL-075, COL-079, COL-080, COL-081, COL-082, COL-083, COL-084, COL-085, COL-087, COL-088, COL-089, COL-090, COL-091, COL-092, COL-093, COL-094, COL-095, COL-096, COL-097, COL-098, COL-099, COL-100, COL-101, COL-102, COL-103, COL-104, COL-105, COL-107, COL-110, COL-111, COL-112, COL-113, COL-114, COL-115 |
 | SHOULD | 22 | C-013, C-014, C-022, C-032, COL-002, COL-012, COL-022, COL-024, COL-032, COL-041, COL-042, COL-043, COL-044, COL-050, COL-051, COL-053, COL-063, COL-076, COL-077, COL-078, COL-086, COL-106 |
 | MAY | 9 | COL-003, COL-004, COL-013, COL-014, COL-015, COL-016, COL-045, COL-070, COL-074 |
 

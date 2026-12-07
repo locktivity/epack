@@ -5,6 +5,7 @@
 //
 // Collector-specific commands:
 //   - epack collector run       Run collectors and build pack
+//   - epack collector describe  Show what a locked collector collects
 //   - epack collect             Auto-lock, sync, run, build pack
 //
 // Shared component commands (lock, sync, install, update, init, new) are in componentcmd.
@@ -30,6 +31,7 @@ Quick Start:
 
 Commands:
   epack collector run            # Run collectors and build pack
+  epack collector describe NAME  # Show what a locked collector collects
 
 For dependency management, use top-level commands:
   epack lock                     # Lock collectors and tools
@@ -37,8 +39,8 @@ For dependency management, use top-level commands:
   epack update                   # Update to latest versions`,
 	}
 
-	// Add subcommands - only run is collector-specific now
 	cmd.AddCommand(newRunCommand())
+	cmd.AddCommand(newDescribeCommand())
 
 	return cmd
 }

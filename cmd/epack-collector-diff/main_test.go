@@ -651,3 +651,44 @@ func TestBuildFilesAreNotEvidence(t *testing.T) {
 	}
 	assertLines(t, lines(t, res.report, "s/clean"), []string{"value_changed artifacts/s.json/x 1 2"})
 }
+
+func TestWhatItCollectsComparesTheBuildFilesSchemas(t *testing.T) {
+	index := `{"suite": "s", "scenarios": [{"name": "clean", "dir": "clean", "artifacts": [
+		{"path": "artifacts/s.json", "schema": ""},
+		{"path": "artifacts/s.collector-build.json", "schema": "evidencepack/collector-build@v1"}]}]}`
+	build := func(props string) string {
+		return `{"collector": {"name": "s"}, "schemas": {"artifacts/s.json": {"type": "object", "properties": {` + props + `}}}}`
+	}
+	base := writeTree(t, map[string]string{
+		"s/scenarios.json":         index,
+		"s/clean/artifacts/s.json": `{"x": 1}`,
+		"s/clean/artifacts/s.collector-build.json": build(`"x": {"type": "integer", "x-epack-label": "X", "x-epack-summary": "Counts users."},
+			"gone": {"type": "boolean", "x-epack-label": "Gone"}`),
+	})
+	head := writeTree(t, map[string]string{
+		"s/scenarios.json":         index,
+		"s/clean/artifacts/s.json": `{"x": 1}`,
+		"s/clean/artifacts/s.collector-build.json": build(`"x": {"type": "integer", "x-epack-level": "audit", "x-epack-label": "X", "x-epack-summary": "Counts users with MFA."},
+			"rows": {"type": "array", "items": {"type": "string"}, "x-epack-label": "Rows"}`),
+	})
+	res := runDiff(t, "--base", base, "--head", head)
+	if res.code != exitOK {
+		t.Fatalf("exit %d: %s", res.code, res.stderr)
+	}
+	got := res.markdown
+	for _, want := range []string{
+		"#### What it collects",
+		"1 field added, 1 field removed, 1 field moved between levels, 1 field redefined.",
+		"| `artifacts/s.json#/gone` Gone | Removed | trust | absent |",
+		"| `artifacts/s.json#/x` X | Redefined | Counts users. | Counts users with MFA. |",
+		"| `artifacts/s.json#/x` X | Level | trust | audit |",
+		"| `artifacts/s.json#/rows` Rows | Added | absent | trust |",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("report lacks %q:\n%s", want, got)
+		}
+	}
+	if c := res.report.Collects; c == nil || len(c.Added) != 1 || len(c.Redefined) != 1 {
+		t.Errorf("the JSON report's collects = %+v", c)
+	}
+}

@@ -8,56 +8,69 @@
       "type": "string",
       "pattern": "^1\\.\\d+\\.\\d+$",
       "x-epack-label": "Schema version",
-      "x-epack-summary": "Output schema version this artifact was emitted at."
+      "x-epack-summary": "Output schema version this artifact was emitted at.",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context"
     },
     "collected_at": {
       "$ref": "#/$defs/timestamp",
       "x-epack-label": "Collected at",
-      "x-epack-summary": "When the collection ran."
+      "x-epack-summary": "When the collection ran.",
+      "x-epack-kind": "date",
+      "x-epack-topic": "context"
     },
     "provider": {
       "type": "string",
       "minLength": 1,
       "description": "The system's vendor, such as github, aws, or clickhouse",
       "x-epack-label": "Provider",
-      "x-epack-summary": "The system's vendor, such as GitHub or AWS."
+      "x-epack-summary": "The system's vendor, such as GitHub or AWS.",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context"
     },
     "system_type": {
       "enum": ["cloud", "code_host", "database", "platform", "monitoring", "saas"],
       "description": "The kind of system",
       "x-epack-label": "System type",
-      "x-epack-summary": "The kind of system, such as a cloud provider or a code host."
+      "x-epack-summary": "The kind of system, such as a cloud provider or a code host.",
+      "x-epack-topic": "context"
     },
     "sign_in": {
       "$ref": "#/$defs/sign_in",
       "description": "How people sign in. When the system has scopes, each value is false when it is false in any scope, null when it is null in any other, and true otherwise",
       "x-epack-label": "Sign-in",
-      "x-epack-summary": "How people sign in to the system. When the system has several accounts or subscriptions, a value is false when it is false in any of them. Otherwise it is null when any is unknown, and true when all are true."
+      "x-epack-summary": "How people sign in to the system. When the system has several accounts or subscriptions, a value is false when it is false in any of them. Otherwise it is null when any is unknown, and true when all are true.",
+      "x-epack-topic": "identity_access"
     },
     "members": {
       "$ref": "#/$defs/members",
       "x-epack-label": "Members",
-      "x-epack-summary": "People with an account in the system, or with a role anywhere in it, such as on one project, resource group or resource. Service users and service accounts count as credentials."
+      "x-epack-summary": "People with an account in the system, or with a role anywhere in it, such as on one project, resource group or resource. Service users and service accounts count as credentials.",
+      "x-epack-topic": "identity_access"
     },
     "admins": {
       "$ref": "#/$defs/admins",
       "x-epack-label": "Admins",
-      "x-epack-summary": "Members who can change who has access to the system, or change or delete any resource in it."
+      "x-epack-summary": "Members who can change who has access to the system, or change or delete any resource in it.",
+      "x-epack-topic": "identity_access"
     },
     "root": {
       "$ref": "#/$defs/root",
       "x-epack-label": "Root accounts",
-      "x-epack-summary": "Built-in accounts that bypass normal administration, such as the AWS root user."
+      "x-epack-summary": "Built-in accounts that bypass normal administration, such as the AWS root user.",
+      "x-epack-topic": "identity_access"
     },
     "credentials": {
       "$ref": "#/$defs/credentials",
       "x-epack-label": "Machine credentials",
-      "x-epack-summary": "API keys, tokens, deploy keys, service users, and access keys."
+      "x-epack-summary": "API keys, tokens, deploy keys, service users, and access keys.",
+      "x-epack-topic": "identity_access"
     },
     "connected_apps": {
       "$ref": "#/$defs/connected_apps",
       "x-epack-label": "Connected apps",
-      "x-epack-summary": "Third-party apps with access to the system."
+      "x-epack-summary": "Third-party apps with access to the system.",
+      "x-epack-topic": "identity_access"
     },
     "scopes": {
       "type": "array",
@@ -67,7 +80,8 @@
       },
       "description": "One entry per account or subscription. Each entry has the same sections, for that account or subscription alone",
       "x-epack-label": "Accounts and subscriptions",
-      "x-epack-summary": "One entry for each account or subscription. Each entry has the same sections, for that account or subscription alone."
+      "x-epack-summary": "One entry for each account or subscription. Each entry has the same sections, for that account or subscription alone.",
+      "x-epack-topic": "identity_access"
     }
   },
   "additionalProperties": false,
@@ -94,28 +108,32 @@
           "description": "Whether SSO is set up for the system",
           "x-epack-label": "SSO configured",
           "x-epack-summary": "Whether sign-in through SSO is set up.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status"
         },
         "sso_required": {
           "type": ["boolean", "null"],
           "description": "Whether everyone must sign in through SSO",
           "x-epack-label": "SSO required",
           "x-epack-summary": "Whether everyone must sign in through SSO.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status"
         },
         "mfa_required": {
           "type": ["boolean", "null"],
           "description": "Whether the system requires MFA from anyone who signs in without SSO",
           "x-epack-label": "MFA required without SSO",
           "x-epack-summary": "Whether MFA is required for everyone who signs in without SSO.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status"
         },
         "scim_enabled": {
           "type": ["boolean", "null"],
           "description": "Whether accounts are created and removed through SCIM",
           "x-epack-label": "SCIM provisioning",
           "x-epack-summary": "Whether member accounts are created and removed through SCIM.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status"
         }
       },
       "additionalProperties": false
@@ -128,34 +146,40 @@
           "type": ["boolean", "null"],
           "description": "Whether the system has any members. When false, the member percentages have no members to count",
           "x-epack-label": "Members present",
-          "x-epack-summary": "Whether there are any members."
+          "x-epack-summary": "Whether there are any members.",
+          "x-epack-kind": "status"
         },
         "member_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Members, as this section defines them. The member percentages count these.",
           "x-epack-label": "Members",
-          "x-epack-summary": "People with an account."
+          "x-epack-summary": "People with an account.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No members"
         },
         "external_members_present": {
           "type": ["boolean", "null"],
           "description": "Whether any members come from outside the organization, such as outside collaborators or guests",
           "x-epack-label": "External members present",
-          "x-epack-summary": "Whether any members come from outside the organization, such as outside collaborators or guests."
+          "x-epack-summary": "Whether any members come from outside the organization, such as outside collaborators or guests.",
+          "x-epack-kind": "status"
         },
         "external_member_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Members from outside the organization",
           "x-epack-label": "External members",
-          "x-epack-summary": "Members from outside the organization, such as outside collaborators or guests."
+          "x-epack-summary": "Members from outside the organization, such as outside collaborators or guests.",
+          "x-epack-kind": "count"
         },
         "sso_member_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Members whose account is linked to SSO",
           "x-epack-label": "Members using SSO",
-          "x-epack-summary": "Members who sign in through SSO."
+          "x-epack-summary": "Members who sign in through SSO.",
+          "x-epack-kind": "count"
         },
         "sso_coverage_pct": {
           "$ref": "#/$defs/pct",
@@ -165,27 +189,32 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of members whose account is linked to SSO. Null when there are no members",
           "x-epack-label": "SSO coverage",
-          "x-epack-summary": "Share of members who sign in through SSO."
+          "x-epack-summary": "Share of members who sign in through SSO.",
+          "x-epack-kind": "percent"
         },
         "local_members_present": {
           "type": ["boolean", "null"],
           "description": "Whether any members can sign in without SSO, with a password or a social login. A member linked to SSO counts too when the system still lets them sign in another way, so local and SSO members can overlap. When false, local_mfa_coverage_pct has no members to count",
           "x-epack-label": "Non-SSO members present",
-          "x-epack-summary": "Whether any members can sign in without SSO, such as with a password or a social login."
+          "x-epack-summary": "Whether any members can sign in without SSO, such as with a password or a social login.",
+          "x-epack-kind": "status"
         },
         "local_member_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Members who can sign in without SSO. A member linked to SSO counts when the system still lets them sign in another way",
           "x-epack-label": "Non-SSO members",
-          "x-epack-summary": "Members who can sign in without SSO, such as with a password or a social login."
+          "x-epack-summary": "Members who can sign in without SSO, such as with a password or a social login.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No non-SSO members"
         },
         "local_mfa_member_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Members counted in local_member_count who have MFA",
           "x-epack-label": "Non-SSO members with MFA",
-          "x-epack-summary": "Members who can sign in without SSO and have MFA."
+          "x-epack-summary": "Members who can sign in without SSO and have MFA.",
+          "x-epack-kind": "count"
         },
         "local_mfa_coverage_pct": {
           "$ref": "#/$defs/pct",
@@ -195,7 +224,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of members who can sign in without SSO and have MFA. Null when no member can sign in without SSO",
           "x-epack-label": "Non-SSO member MFA coverage",
-          "x-epack-summary": "Share of members able to sign in without SSO who have MFA."
+          "x-epack-summary": "Share of members able to sign in without SSO who have MFA.",
+          "x-epack-kind": "percent"
         },
         "inactive_member_count": {
           "$ref": "#/$defs/count",
@@ -203,7 +233,8 @@
           "description": "Members with no sign-in or other recorded activity in the last 90 days",
           "x-epack-label": "Inactive members",
           "x-epack-summary": "Members with no sign-in or other recorded activity in the last 90 days.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "inactive_pct": {
           "$ref": "#/$defs/pct",
@@ -213,7 +244,8 @@
           "x-epack-rounding": "ceil",
           "description": "Percentage of members with no sign-in or other recorded activity in the last 90 days. Null when there are no members",
           "x-epack-label": "Inactive member rate",
-          "x-epack-summary": "Share of members with no sign-in or other recorded activity in the last 90 days."
+          "x-epack-summary": "Share of members with no sign-in or other recorded activity in the last 90 days.",
+          "x-epack-kind": "percent"
         }
       },
       "additionalProperties": false
@@ -226,14 +258,16 @@
           "type": ["boolean", "null"],
           "description": "Whether the system has any admins",
           "x-epack-label": "Admins present",
-          "x-epack-summary": "Whether there are any admins."
+          "x-epack-summary": "Whether there are any admins.",
+          "x-epack-kind": "status"
         },
         "admin_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Admins, as this section defines them. admin_share_pct divides these by member_count.",
           "x-epack-label": "Admins",
-          "x-epack-summary": "Members who can change who has access, or change or delete any resource."
+          "x-epack-summary": "Members who can change who has access, or change or delete any resource.",
+          "x-epack-kind": "count"
         },
         "admin_share_pct": {
           "$ref": "#/$defs/pct",
@@ -243,27 +277,32 @@
           "x-epack-rounding": "ceil",
           "description": "Admins as a percentage of members. Null when there are no members",
           "x-epack-label": "Admin share",
-          "x-epack-summary": "Share of members who are admins."
+          "x-epack-summary": "Share of members who are admins.",
+          "x-epack-kind": "percent"
         },
         "local_admins_present": {
           "type": ["boolean", "null"],
           "description": "Whether any admins can sign in without SSO. An admin linked to SSO counts too when the system still lets them sign in another way. When false, local_admin_mfa_coverage_pct has no admins to count",
           "x-epack-label": "Non-SSO admins present",
-          "x-epack-summary": "Whether any admins can sign in without SSO."
+          "x-epack-summary": "Whether any admins can sign in without SSO.",
+          "x-epack-kind": "status"
         },
         "local_admin_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Admins who can sign in without SSO. An admin linked to SSO counts when the system still lets them sign in another way",
           "x-epack-label": "Non-SSO admins",
-          "x-epack-summary": "Admins who can sign in without SSO."
+          "x-epack-summary": "Admins who can sign in without SSO.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No non-SSO admins"
         },
         "local_mfa_admin_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Admins counted in local_admin_count who have MFA",
           "x-epack-label": "Non-SSO admins with MFA",
-          "x-epack-summary": "Admins who can sign in without SSO and have MFA."
+          "x-epack-summary": "Admins who can sign in without SSO and have MFA.",
+          "x-epack-kind": "count"
         },
         "local_admin_mfa_coverage_pct": {
           "$ref": "#/$defs/pct",
@@ -273,7 +312,8 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of admins who can sign in without SSO and have MFA. Null when no admin can sign in without SSO",
           "x-epack-label": "Non-SSO admin MFA coverage",
-          "x-epack-summary": "Share of admins able to sign in without SSO who have MFA."
+          "x-epack-summary": "Share of admins able to sign in without SSO who have MFA.",
+          "x-epack-kind": "percent"
         }
       },
       "additionalProperties": false
@@ -286,21 +326,25 @@
           "type": ["boolean", "null"],
           "description": "Whether the system has a built-in root account. When false, root_mfa_coverage_pct has no accounts to count",
           "x-epack-label": "Root accounts present",
-          "x-epack-summary": "Whether there are any built-in root accounts."
+          "x-epack-summary": "Whether there are any built-in root accounts.",
+          "x-epack-kind": "status"
         },
         "root_account_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Root accounts. A system with scopes has one per scope",
           "x-epack-label": "Root accounts",
-          "x-epack-summary": "Built-in root accounts. A system with several accounts or subscriptions has one for each."
+          "x-epack-summary": "Built-in root accounts. A system with several accounts or subscriptions has one for each.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No root accounts"
         },
         "root_mfa_account_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Root accounts that have MFA turned on.",
           "x-epack-label": "Root accounts with MFA",
-          "x-epack-summary": "Root accounts that have MFA."
+          "x-epack-summary": "Root accounts that have MFA.",
+          "x-epack-kind": "count"
         },
         "root_mfa_coverage_pct": {
           "$ref": "#/$defs/pct",
@@ -310,14 +354,16 @@
           "x-epack-rounding": "floor",
           "description": "Percentage of root accounts with MFA. Null when there are none",
           "x-epack-label": "Root MFA coverage",
-          "x-epack-summary": "Share of root accounts that have MFA."
+          "x-epack-summary": "Share of root accounts that have MFA.",
+          "x-epack-kind": "percent"
         },
         "root_access_keys_present": {
           "type": ["boolean", "null"],
           "description": "Whether any root account has access keys",
           "x-epack-label": "Root access keys present",
           "x-epack-summary": "Whether any root account has access keys.",
-          "x-epack-goal": false
+          "x-epack-goal": false,
+          "x-epack-kind": "status"
         }
       },
       "additionalProperties": false
@@ -330,14 +376,17 @@
           "type": ["boolean", "null"],
           "description": "Whether the system has any machine credentials. When false, the credential percentages have none to count",
           "x-epack-label": "Machine credentials present",
-          "x-epack-summary": "Whether there are any machine credentials."
+          "x-epack-summary": "Whether there are any machine credentials.",
+          "x-epack-kind": "status"
         },
         "credential_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Machine credentials: API keys, tokens, deploy keys, service users and access keys, including access keys on a user who cannot sign in. The credential percentages count these.",
           "x-epack-label": "Machine credentials",
-          "x-epack-summary": "Machine credentials such as API keys and service users."
+          "x-epack-summary": "Machine credentials such as API keys and service users.",
+          "x-epack-kind": "count",
+          "x-epack-empty": "No machine credentials"
         },
         "never_expiring_credential_count": {
           "$ref": "#/$defs/count",
@@ -345,7 +394,8 @@
           "description": "Credentials that never expire",
           "x-epack-label": "Never-expiring credentials",
           "x-epack-summary": "Credentials that never expire.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "never_expiring_pct": {
           "$ref": "#/$defs/pct",
@@ -355,7 +405,8 @@
           "x-epack-rounding": "ceil",
           "description": "Percentage of credentials that never expire. Null when there are none",
           "x-epack-label": "Never-expiring credential rate",
-          "x-epack-summary": "Share of credentials that never expire."
+          "x-epack-summary": "Share of credentials that never expire.",
+          "x-epack-kind": "percent"
         },
         "unused_credential_count": {
           "$ref": "#/$defs/count",
@@ -363,7 +414,8 @@
           "description": "Credentials never used, or unused in the last 90 days",
           "x-epack-label": "Unused credentials",
           "x-epack-summary": "Credentials that were never used or have not been used in the last 90 days.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "unused_pct": {
           "$ref": "#/$defs/pct",
@@ -373,7 +425,8 @@
           "x-epack-rounding": "ceil",
           "description": "Percentage of credentials never used, or unused in the last 90 days. Null when there are none",
           "x-epack-label": "Unused credential rate",
-          "x-epack-summary": "Share of credentials that were never used or have not been used in the last 90 days."
+          "x-epack-summary": "Share of credentials that were never used or have not been used in the last 90 days.",
+          "x-epack-kind": "percent"
         },
         "unrestricted_credential_count": {
           "$ref": "#/$defs/count",
@@ -381,7 +434,8 @@
           "description": "Credentials with neither an IP limit nor a scope narrower than full access. A credential limited to chosen permissions or resources has a narrower scope. A credential with either limit is restricted",
           "x-epack-label": "Unrestricted credentials",
           "x-epack-summary": "Credentials with no IP limit and no scope limit.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "unrestricted_pct": {
           "$ref": "#/$defs/pct",
@@ -391,15 +445,17 @@
           "x-epack-rounding": "ceil",
           "description": "Percentage of credentials with neither an IP limit nor a scope narrower than full access. Null when there are none",
           "x-epack-label": "Unrestricted credential rate",
-          "x-epack-summary": "Share of credentials with no IP limit and no scope limit."
+          "x-epack-summary": "Share of credentials with no IP limit and no scope limit.",
+          "x-epack-kind": "percent"
         },
         "write_access_credential_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Credentials that can write or administer",
-          "x-epack-goal": "lower",
+          "x-epack-goal": "zero",
           "x-epack-label": "Credentials with write access",
-          "x-epack-summary": "Credentials with write or admin access."
+          "x-epack-summary": "Credentials with write or admin access.",
+          "x-epack-kind": "count"
         },
         "write_access_pct": {
           "$ref": "#/$defs/pct",
@@ -409,7 +465,8 @@
           "x-epack-rounding": "ceil",
           "description": "Percentage of credentials that can write or administer. Null when there are none",
           "x-epack-label": "Write-access credential rate",
-          "x-epack-summary": "Share of credentials with write or admin access."
+          "x-epack-summary": "Share of credentials with write or admin access.",
+          "x-epack-kind": "percent"
         },
         "rotation_overdue_credential_count": {
           "$ref": "#/$defs/count",
@@ -417,7 +474,8 @@
           "description": "Credentials older than 90 days. When the system does not record when a credential was created, this is left out with a gap",
           "x-epack-label": "Credentials overdue for rotation",
           "x-epack-summary": "Credentials created more than 90 days ago.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count"
         },
         "rotation_overdue_pct": {
           "$ref": "#/$defs/pct",
@@ -427,7 +485,8 @@
           "x-epack-rounding": "ceil",
           "description": "Percentage of credentials older than 90 days. Left out with a gap when the system does not record when a credential was created. Null when there are none",
           "x-epack-label": "Overdue rotation rate",
-          "x-epack-summary": "Share of credentials created more than 90 days ago."
+          "x-epack-summary": "Share of credentials created more than 90 days ago.",
+          "x-epack-kind": "percent"
         }
       },
       "additionalProperties": false
@@ -440,14 +499,16 @@
           "type": ["boolean", "null"],
           "description": "Whether any third-party app has access",
           "x-epack-label": "Connected apps present",
-          "x-epack-summary": "Whether any third-party app has access to the system."
+          "x-epack-summary": "Whether any third-party app has access to the system.",
+          "x-epack-kind": "status"
         },
         "app_count": {
           "$ref": "#/$defs/count",
           "x-epack-level": "audit",
           "description": "Third-party apps with access",
           "x-epack-label": "Connected apps",
-          "x-epack-summary": "Third-party apps with access to the system."
+          "x-epack-summary": "Third-party apps with access to the system.",
+          "x-epack-kind": "count"
         }
       },
       "additionalProperties": false
@@ -460,12 +521,16 @@
           "type": "string",
           "minLength": 1,
           "description": "The account or subscription ID",
-          "x-epack-label": "Account or subscription ID"
+          "x-epack-label": "Account or subscription ID",
+          "x-epack-kind": "identifier",
+          "x-epack-summary": "The account or subscription ID."
         },
         "name": {
           "type": "string",
           "description": "The account or subscription name",
-          "x-epack-label": "Account or subscription name"
+          "x-epack-label": "Account or subscription name",
+          "x-epack-kind": "identifier",
+          "x-epack-summary": "The account or subscription name."
         },
         "kind": {
           "enum": ["account", "subscription"],

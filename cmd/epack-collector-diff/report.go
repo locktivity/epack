@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/locktivity/epack/componentsdk"
 	"github.com/locktivity/epack/pack/diff"
 )
 
@@ -22,6 +23,10 @@ type report struct {
 	ControlsCompared bool             `json:"controls_compared"`
 	Profile          *profileInfo     `json:"profile,omitempty"`
 	Scenarios        []scenarioReport `json:"scenarios"`
+	// Collects lists the fields that differ between the schemas in the two
+	// trees' build files. It is nil when either tree has no build file with
+	// schemas.
+	Collects *componentsdk.ManifestChanges `json:"collects,omitempty"`
 }
 
 // summary counts scenarios by status, and the changes in the scenarios
@@ -108,18 +113,29 @@ func renderMarkdown(r *report, maxRows int) string {
 			}
 		}
 	}
-	rows := append(controls, evidence...)
-	shown := rows[:min(len(rows), maxRows)]
-	if len(shown) > 0 {
-		b.WriteString("\n| Scenario | Metric or control | Base | Head | Change |\n| --- | --- | --- | --- | --- |\n")
-		for _, row := range shown {
-			b.WriteString(row)
-		}
-		if len(shown) < len(rows) {
-			fmt.Fprintf(&b, "\nThe table shows the first %d of %d changes.\n", len(shown), len(rows))
-		}
+	writeTable(&b, "\n| Scenario | Metric or control | Base | Head | Change |\n| --- | --- | --- | --- | --- |\n",
+		append(controls, evidence...), maxRows, "changes")
+	if r.Collects != nil {
+		b.WriteString(renderCollects(r.Collects, maxRows))
 	}
 	return b.String()
+}
+
+// writeTable writes header and the first maxRows rows. When it leaves rows
+// out, it adds a line with how many it showed, using noun as the plural
+// word for a row. It writes nothing when there are no rows.
+func writeTable(b *strings.Builder, header string, rows []string, maxRows int, noun string) {
+	shown := rows[:min(len(rows), maxRows)]
+	if len(shown) == 0 {
+		return
+	}
+	b.WriteString(header)
+	for _, row := range shown {
+		b.WriteString(row)
+	}
+	if len(shown) < len(rows) {
+		fmt.Fprintf(b, "\nThe table shows the first %d of %d %s.\n", len(shown), len(rows), noun)
+	}
 }
 
 func summaryText(r *report) string {

@@ -10,18 +10,27 @@
       "description": "Version of this schema, always 1.0.0.",
       "type": "string",
       "const": "1.0.0",
-      "x-epack-label": "Schema version"
+      "x-epack-label": "Schema version",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "Identifies the output format version."
     },
     "collected_at": {
       "description": "When the collector checked the endpoints, as an ISO 8601 timestamp.",
       "type": "string",
       "format": "date-time",
-      "x-epack-label": "Collected at"
+      "x-epack-label": "Collected at",
+      "x-epack-kind": "date",
+      "x-epack-topic": "context",
+      "x-epack-summary": "When the scan ran."
     },
     "endpoints": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/endpoint_result"
+        "$ref": "#/$defs/endpoint_result",
+        "x-epack-topic": "data_protection",
+        "x-epack-label": "Endpoint",
+        "x-epack-summary": "TLS posture for one configured endpoint."
       },
       "x-epack-label": "Endpoints",
       "x-epack-summary": "TLS posture for each configured endpoint."
@@ -29,12 +38,14 @@
     "summary": {
       "$ref": "#/$defs/summary",
       "x-epack-label": "Summary",
-      "x-epack-summary": "TLS posture across all configured endpoints."
+      "x-epack-summary": "TLS posture across all configured endpoints.",
+      "x-epack-topic": "data_protection"
     },
     "diagnostics": {
       "$ref": "#/$defs/diagnostics",
       "x-epack-label": "Diagnostics",
-      "x-epack-summary": "Errors and warnings raised during collection."
+      "x-epack-summary": "Errors and warnings raised during collection.",
+      "x-epack-topic": "context"
     }
   },
   "$defs": {
@@ -46,42 +57,57 @@
         "host": {
           "description": "The hostname the collector connected to.",
           "type": "string",
-          "x-epack-label": "Host"
+          "x-epack-label": "Host",
+          "x-epack-kind": "identifier",
+          "x-epack-summary": "The configured hostname checked by the collector."
         },
         "port": {
           "type": "integer",
           "minimum": 1,
           "maximum": 65535,
           "x-epack-label": "Port",
-          "x-epack-summary": "TCP port of the endpoint."
+          "x-epack-summary": "TCP port of the endpoint.",
+          "x-epack-kind": "identifier"
         },
         "reachable": {
           "type": ["boolean", "null"],
           "x-epack-label": "Reachable over TLS",
-          "x-epack-summary": "Whether a TLS 1.2 or TLS 1.3 handshake with the endpoint succeeded."
+          "x-epack-summary": "Whether a TLS 1.2 or TLS 1.3 handshake with the endpoint succeeded.",
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5246",
+          "x-epack-on": "Reachable",
+          "x-epack-off": "Failed"
         },
         "tls": {
           "$ref": "#/$defs/tls_details",
           "x-epack-label": "TLS protocol",
-          "x-epack-summary": "The negotiated TLS version and cipher suite, and the TLS versions the endpoint supports."
+          "x-epack-summary": "The negotiated TLS version and cipher suite, and the TLS versions the endpoint supports.",
+          "x-epack-topic": "data_protection"
         },
         "certificate": {
           "$ref": "#/$defs/certificate",
           "x-epack-label": "Certificate",
-          "x-epack-summary": "The leaf certificate presented by the endpoint."
+          "x-epack-summary": "The leaf certificate presented by the endpoint.",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280"
         },
         "assessment": {
           "$ref": "#/$defs/assessment",
           "x-epack-label": "Assessment",
-          "x-epack-summary": "TLS assessment for the endpoint."
+          "x-epack-summary": "TLS assessment for the endpoint.",
+          "x-epack-topic": "data_protection"
         },
         "errors": {
           "description": "Problems the collector hit while connecting to this endpoint.",
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "x-epack-kind": "text"
           },
-          "x-epack-label": "Errors"
+          "x-epack-label": "Errors",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Network or TLS handshake errors recorded while checking this endpoint."
         }
       }
     },
@@ -92,17 +118,26 @@
         "negotiated_version": {
           "description": "The TLS version the endpoint chose when the collector connected, such as TLS 1.3.",
           "type": "string",
-          "x-epack-label": "Negotiated TLS version"
+          "x-epack-label": "Negotiated TLS version",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc8446",
+          "x-epack-summary": "The TLS protocol version negotiated by the modern handshake."
         },
         "negotiated_cipher_suite": {
           "description": "The cipher suite the endpoint chose for that connection.",
           "type": "string",
-          "x-epack-label": "Negotiated cipher suite"
+          "x-epack-label": "Negotiated cipher suite",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc8446",
+          "x-epack-summary": "The cipher suite negotiated by the modern handshake."
         },
         "protocol_support": {
           "$ref": "#/$defs/protocol_support",
           "x-epack-label": "Supported TLS versions",
-          "x-epack-summary": "Which TLS versions the endpoint supports."
+          "x-epack-summary": "Which TLS versions the endpoint supports.",
+          "x-epack-topic": "data_protection"
         }
       }
     },
@@ -114,23 +149,41 @@
           "type": ["boolean", "null"],
           "x-epack-label": "TLS 1.0 support",
           "x-epack-summary": "Whether the endpoint supports TLS 1.0.",
-          "x-epack-goal": false
+          "x-epack-goal": false,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-on": "Supported",
+          "x-epack-off": "Not detected"
         },
         "tls_1_1": {
           "type": ["boolean", "null"],
           "x-epack-label": "TLS 1.1 support",
           "x-epack-summary": "Whether the endpoint supports TLS 1.1.",
-          "x-epack-goal": false
+          "x-epack-goal": false,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-on": "Supported",
+          "x-epack-off": "Not detected"
         },
         "tls_1_2": {
           "type": ["boolean", "null"],
           "x-epack-label": "TLS 1.2 support",
-          "x-epack-summary": "Whether the endpoint supports TLS 1.2."
+          "x-epack-summary": "Whether the endpoint supports TLS 1.2.",
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5246",
+          "x-epack-on": "Supported",
+          "x-epack-off": "Not detected"
         },
         "tls_1_3": {
           "type": ["boolean", "null"],
           "x-epack-label": "TLS 1.3 support",
-          "x-epack-summary": "Whether the endpoint supports TLS 1.3."
+          "x-epack-summary": "Whether the endpoint supports TLS 1.3.",
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc8446",
+          "x-epack-on": "Supported",
+          "x-epack-off": "Not detected"
         }
       }
     },
@@ -142,84 +195,135 @@
         "subject_common_name": {
           "description": "The common name in the certificate's subject.",
           "type": "string",
-          "x-epack-label": "Subject common name"
+          "x-epack-label": "Subject common name",
+          "x-epack-kind": "identifier",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-summary": "The common name in the leaf certificate subject, when present."
         },
         "issuer_common_name": {
           "description": "The common name of the certificate authority that issued the certificate.",
           "type": "string",
-          "x-epack-label": "Issuer common name"
+          "x-epack-label": "Issuer common name",
+          "x-epack-kind": "identifier",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-summary": "The common name of the certificate issuer."
         },
         "serial_number": {
           "description": "The certificate's serial number, as its issuer assigned it.",
           "type": "string",
-          "x-epack-label": "Serial number"
+          "x-epack-label": "Serial number",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-summary": "The serial number of the leaf certificate."
         },
         "not_before": {
           "description": "The start of the certificate's validity period.",
           "type": "string",
           "format": "date-time",
-          "x-epack-label": "Valid from"
+          "x-epack-label": "Valid from",
+          "x-epack-kind": "date",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-summary": "The start of the leaf certificate validity window."
         },
         "not_after": {
           "description": "The end of the certificate's validity period. expires_in_days counts down to it.",
           "type": "string",
           "format": "date-time",
-          "x-epack-label": "Valid until"
+          "x-epack-label": "Valid until",
+          "x-epack-kind": "date",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-goal": "later",
+          "x-epack-summary": "The end of the leaf certificate validity window."
         },
         "expires_in_days": {
           "type": ["integer", "null"],
           "x-epack-label": "Days until expiry",
-          "x-epack-summary": "Whole days until the certificate expires. A negative value means it has expired."
+          "x-epack-summary": "Whole days until the certificate expires. A negative value means it has expired.",
+          "x-epack-kind": "count",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280"
         },
         "dns_names": {
           "description": "The hostnames the certificate is valid for, from its subject alternative names.",
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "x-epack-kind": "identifier"
           },
-          "x-epack-label": "DNS names"
+          "x-epack-label": "DNS names",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc6125",
+          "x-epack-summary": "DNS subject alternative names presented by the leaf certificate."
         },
         "ip_addresses": {
           "description": "The IP addresses the certificate is valid for, from its subject alternative names.",
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "x-epack-kind": "identifier"
           },
-          "x-epack-label": "IP addresses"
+          "x-epack-label": "IP addresses",
+          "x-epack-topic": "context",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc6125",
+          "x-epack-summary": "IP address subject alternative names presented by the leaf certificate."
         },
         "fingerprint_sha256": {
           "description": "The SHA-256 hash of the certificate, which identifies it exactly.",
           "type": "string",
           "pattern": "^[A-F0-9]{64}$",
-          "x-epack-label": "SHA-256 fingerprint"
+          "x-epack-label": "SHA-256 fingerprint",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "context",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-summary": "SHA-256 fingerprint of the leaf certificate."
         },
         "signature_algorithm": {
           "description": "The algorithm the issuer used to sign the certificate.",
           "type": "string",
-          "x-epack-label": "Signature algorithm"
+          "x-epack-label": "Signature algorithm",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-summary": "The algorithm used to sign the leaf certificate."
         },
         "public_key_algorithm": {
           "description": "The algorithm of the certificate's public key, such as RSA or ECDSA.",
           "type": "string",
-          "x-epack-label": "Public key algorithm"
+          "x-epack-label": "Public key algorithm",
+          "x-epack-kind": "identifier",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-summary": "The algorithm of the leaf certificate's public key."
         },
         "chain_length": {
           "type": ["integer", "null"],
           "minimum": 1,
           "x-epack-label": "Chain length",
-          "x-epack-summary": "Certificates presented in the chain, including the leaf."
+          "x-epack-summary": "Certificates presented in the chain, including the leaf.",
+          "x-epack-kind": "count",
+          "x-epack-topic": "context",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280"
         },
         "trusted_chain": {
           "type": ["boolean", "null"],
           "x-epack-label": "Trusted chain",
           "x-epack-summary": "Whether the certificate chains to a trusted root.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-on": "Trusted",
+          "x-epack-off": "Untrusted"
         },
         "hostname_valid": {
           "type": ["boolean", "null"],
           "x-epack-label": "Hostname valid",
           "x-epack-summary": "Whether the certificate matches the endpoint's hostname.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc6125",
+          "x-epack-on": "Matches",
+          "x-epack-off": "Mismatch"
         }
       }
     },
@@ -231,45 +335,76 @@
           "type": ["boolean", "null"],
           "x-epack-label": "Certificate valid",
           "x-epack-summary": "Whether the certificate is trusted and matches the endpoint's hostname. It must also be within its validity period.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-on": "Valid",
+          "x-epack-off": "Invalid"
         },
         "hostname_valid": {
           "type": ["boolean", "null"],
           "x-epack-label": "Hostname valid",
           "x-epack-summary": "Whether the certificate matches the endpoint's hostname.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc6125",
+          "x-epack-on": "Matches",
+          "x-epack-off": "Mismatch"
         },
         "expired": {
           "type": ["boolean", "null"],
           "x-epack-label": "Certificate expired",
           "x-epack-summary": "Whether the certificate has expired.",
-          "x-epack-goal": false
+          "x-epack-goal": false,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-on": "Expired",
+          "x-epack-off": "Not expired"
         },
         "expiring_soon": {
           "type": ["boolean", "null"],
           "x-epack-label": "Expiring soon",
           "x-epack-summary": "Whether the certificate has not yet expired and expires within 30 days.",
-          "x-epack-goal": false
+          "x-epack-goal": false,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5280",
+          "x-epack-on": "Expires within 30 days",
+          "x-epack-off": "Beyond 30 days"
         },
         "modern_protocol": {
           "type": ["boolean", "null"],
           "x-epack-label": "Modern TLS supported",
           "x-epack-summary": "Whether the endpoint supports TLS 1.2 or TLS 1.3.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-source": "https://www.rfc-editor.org/rfc/rfc5246",
+          "x-epack-on": "Modern",
+          "x-epack-off": "Legacy or failed"
         },
         "legacy_protocol_supported": {
           "type": ["boolean", "null"],
           "x-epack-label": "Legacy TLS supported",
           "x-epack-summary": "Whether the endpoint supports TLS 1.0 or TLS 1.1.",
-          "x-epack-goal": false
+          "x-epack-goal": false,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-on": "Legacy supported",
+          "x-epack-off": "Not detected"
         },
         "issues": {
           "description": "A short description of each problem the assessment found, such as an expired certificate. Empty when there are none.",
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "x-epack-kind": "identifier"
           },
-          "x-epack-label": "Issues"
+          "x-epack-label": "Issues",
+          "x-epack-topic": "data_protection",
+          "x-epack-summary": "Plain-language list of TLS posture gaps for the endpoint."
         }
       }
     },
@@ -281,13 +416,17 @@
           "type": ["integer", "null"],
           "minimum": 0,
           "x-epack-label": "Total endpoints",
-          "x-epack-summary": "Endpoints included in the scan."
+          "x-epack-summary": "Endpoints included in the scan.",
+          "x-epack-kind": "count",
+          "x-epack-topic": "context"
         },
         "reachable_count": {
           "type": ["integer", "null"],
           "minimum": 0,
           "x-epack-label": "Reachable endpoints",
-          "x-epack-summary": "Endpoints where a TLS 1.2 or TLS 1.3 handshake succeeded."
+          "x-epack-summary": "Endpoints where a TLS 1.2 or TLS 1.3 handshake succeeded.",
+          "x-epack-kind": "count",
+          "x-epack-topic": "data_protection"
         },
         "reachable_pct": {
           "type": ["integer", "null"],
@@ -297,13 +436,17 @@
           "x-epack-denominator": "total_endpoints",
           "x-epack-rounding": "floor",
           "x-epack-label": "Reachability",
-          "x-epack-summary": "Share of endpoints where a TLS 1.2 or TLS 1.3 handshake succeeded."
+          "x-epack-summary": "Share of endpoints where a TLS 1.2 or TLS 1.3 handshake succeeded.",
+          "x-epack-kind": "percent",
+          "x-epack-topic": "data_protection"
         },
         "certificate_valid_count": {
           "type": ["integer", "null"],
           "minimum": 0,
           "x-epack-label": "Endpoints with valid certificates",
-          "x-epack-summary": "Endpoints whose certificate is trusted and matches their hostname. The certificate must also be within its validity period."
+          "x-epack-summary": "Endpoints whose certificate is trusted and matches their hostname. The certificate must also be within its validity period.",
+          "x-epack-kind": "count",
+          "x-epack-topic": "data_protection"
         },
         "certificate_valid_pct": {
           "type": ["integer", "null"],
@@ -313,13 +456,17 @@
           "x-epack-denominator": "total_endpoints",
           "x-epack-rounding": "floor",
           "x-epack-label": "Valid certificates",
-          "x-epack-summary": "Share of endpoints whose certificate is trusted and matches their hostname. The certificate must also be within its validity period."
+          "x-epack-summary": "Share of endpoints whose certificate is trusted and matches their hostname. The certificate must also be within its validity period.",
+          "x-epack-kind": "percent",
+          "x-epack-topic": "data_protection"
         },
         "hostname_valid_count": {
           "type": ["integer", "null"],
           "minimum": 0,
           "x-epack-label": "Endpoints matching their hostname",
-          "x-epack-summary": "Endpoints whose certificate matches their hostname."
+          "x-epack-summary": "Endpoints whose certificate matches their hostname.",
+          "x-epack-kind": "count",
+          "x-epack-topic": "data_protection"
         },
         "hostname_valid_pct": {
           "type": ["integer", "null"],
@@ -329,13 +476,17 @@
           "x-epack-denominator": "total_endpoints",
           "x-epack-rounding": "floor",
           "x-epack-label": "Hostname matches",
-          "x-epack-summary": "Share of endpoints whose certificate matches their hostname."
+          "x-epack-summary": "Share of endpoints whose certificate matches their hostname.",
+          "x-epack-kind": "percent",
+          "x-epack-topic": "data_protection"
         },
         "modern_protocol_count": {
           "type": ["integer", "null"],
           "minimum": 0,
           "x-epack-label": "Endpoints with modern TLS",
-          "x-epack-summary": "Endpoints that support TLS 1.2 or TLS 1.3."
+          "x-epack-summary": "Endpoints that support TLS 1.2 or TLS 1.3.",
+          "x-epack-kind": "count",
+          "x-epack-topic": "data_protection"
         },
         "modern_protocol_pct": {
           "type": ["integer", "null"],
@@ -345,14 +496,18 @@
           "x-epack-denominator": "total_endpoints",
           "x-epack-rounding": "floor",
           "x-epack-label": "Modern TLS",
-          "x-epack-summary": "Share of endpoints that support TLS 1.2 or TLS 1.3."
+          "x-epack-summary": "Share of endpoints that support TLS 1.2 or TLS 1.3.",
+          "x-epack-kind": "percent",
+          "x-epack-topic": "data_protection"
         },
         "expiring_soon_count": {
           "type": ["integer", "null"],
           "minimum": 0,
           "x-epack-label": "Certificates expiring soon",
           "x-epack-summary": "Endpoints whose certificate has not yet expired and expires within 30 days.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count",
+          "x-epack-topic": "data_protection"
         },
         "expiring_soon_pct": {
           "type": ["integer", "null"],
@@ -362,14 +517,19 @@
           "x-epack-denominator": "total_endpoints",
           "x-epack-rounding": "ceil",
           "x-epack-label": "Expiring soon",
-          "x-epack-summary": "Share of endpoints whose certificate has not yet expired and expires within 30 days."
+          "x-epack-summary": "Share of endpoints whose certificate has not yet expired and expires within 30 days.",
+          "x-epack-kind": "percent",
+          "x-epack-topic": "data_protection",
+          "x-epack-goal": "zero"
         },
         "legacy_protocol_supported_count": {
           "type": ["integer", "null"],
           "minimum": 0,
           "x-epack-label": "Endpoints supporting legacy TLS",
           "x-epack-summary": "Endpoints that support TLS 1.0 or TLS 1.1.",
-          "x-epack-goal": "lower"
+          "x-epack-goal": "zero",
+          "x-epack-kind": "count",
+          "x-epack-topic": "data_protection"
         },
         "legacy_protocol_supported_pct": {
           "type": ["integer", "null"],
@@ -379,7 +539,10 @@
           "x-epack-denominator": "total_endpoints",
           "x-epack-rounding": "ceil",
           "x-epack-label": "Legacy TLS",
-          "x-epack-summary": "Share of endpoints that support TLS 1.0 or TLS 1.1."
+          "x-epack-summary": "Share of endpoints that support TLS 1.0 or TLS 1.1.",
+          "x-epack-kind": "percent",
+          "x-epack-topic": "data_protection",
+          "x-epack-goal": "zero"
         },
         "all_certificates_valid": {
           "type": ["boolean", "null"],
@@ -387,7 +550,11 @@
           "x-epack-denominator": "total_endpoints",
           "x-epack-label": "All certificates valid",
           "x-epack-summary": "Whether every endpoint has a valid certificate.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-on": "All valid",
+          "x-epack-off": "Gaps remain"
         },
         "all_modern_protocol": {
           "type": ["boolean", "null"],
@@ -395,7 +562,11 @@
           "x-epack-denominator": "total_endpoints",
           "x-epack-label": "Modern TLS on all endpoints",
           "x-epack-summary": "Whether every endpoint supports TLS 1.2 or TLS 1.3.",
-          "x-epack-goal": true
+          "x-epack-goal": true,
+          "x-epack-kind": "status",
+          "x-epack-topic": "data_protection",
+          "x-epack-on": "All modern",
+          "x-epack-off": "Gaps remain"
         }
       }
     },
@@ -407,17 +578,23 @@
           "description": "Connection problems across all endpoints, one entry for each problem.",
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "x-epack-kind": "text"
           },
-          "x-epack-label": "Endpoint errors"
+          "x-epack-label": "Endpoint errors",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Per-endpoint network or TLS handshake errors."
         },
         "warnings": {
           "description": "Warnings raised during collection that did not stop it.",
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "x-epack-kind": "text"
           },
-          "x-epack-label": "Warnings"
+          "x-epack-label": "Warnings",
+          "x-epack-topic": "context",
+          "x-epack-summary": "Non-fatal warnings raised during collection."
         }
       }
     }

@@ -21,6 +21,13 @@ type Measured struct {
 	// Boolean is true for a true-or-false value, and for a null whose schema
 	// allows a boolean and no number.
 	Boolean bool
+	// Kind, On, and Off are the value's x-epack-kind, x-epack-on, and
+	// x-epack-off. Topic is the nearest x-epack-topic, on the value or on an
+	// object that contains it.
+	Kind  string
+	Topic string
+	On    string
+	Off   string
 }
 
 // MeasuredValues lists the numbers and true-or-false values in doc, and the
@@ -29,38 +36,42 @@ type Measured struct {
 // objects and arrays are.
 func MeasuredValues(s *Schema, doc any) []Measured {
 	var out []Measured
-	var walk func(node any, v view, tokens []string)
-	walk = func(node any, v view, tokens []string) {
+	var walk func(node any, v view, tokens []string, topic string)
+	walk = func(node any, v view, tokens []string, topic string) {
+		if t := v.text("x-epack-topic"); t != "" {
+			topic = t
+		}
 		switch n := node.(type) {
 		case map[string]any:
 			for _, key := range sortedKeys(n) {
-				walk(n[key], s.member(v, key), append(append([]string(nil), tokens...), key))
+				walk(n[key], s.member(v, key), append(append([]string(nil), tokens...), key), topic)
 			}
 		case []any:
 			for i, item := range n {
-				walk(item, s.item(v, i), append(append([]string(nil), tokens...), strconv.Itoa(i)))
+				walk(item, s.item(v, i), append(append([]string(nil), tokens...), strconv.Itoa(i)), topic)
 			}
 		case string:
 		case nil:
 			if scalar(v.types()) {
-				out = append(out, measured(v, tokens, !numeric(v.types())))
+				out = append(out, measured(v, tokens, !numeric(v.types()), topic))
 			}
 		case bool:
-			out = append(out, measured(v, tokens, true))
+			out = append(out, measured(v, tokens, true, topic))
 		default:
-			out = append(out, measured(v, tokens, false))
+			out = append(out, measured(v, tokens, false, topic))
 		}
 	}
-	walk(doc, s.rootView(), nil)
+	walk(doc, s.rootView(), nil, "")
 	return out
 }
 
-func measured(v view, tokens []string, boolean bool) Measured {
+func measured(v view, tokens []string, boolean bool, topic string) Measured {
 	goal, _ := v.keyword("x-epack-goal")
 	return Measured{
 		Pointer: jsonpointer.Format(tokens), Method: v.text("x-epack-method"),
 		Label: v.text("x-epack-label"), Summary: v.text("x-epack-summary"),
 		Goal: goal, Rounding: v.text("x-epack-rounding"), Boolean: boolean,
+		Kind: v.text("x-epack-kind"), Topic: topic, On: v.text("x-epack-on"), Off: v.text("x-epack-off"),
 	}
 }
 
@@ -76,6 +87,12 @@ func GoalProblem(m Measured) string {
 	if m.Goal == nil {
 		return ""
 	}
+	if m.Kind == "date" {
+		if !dateGoal(m.Goal) {
+			return dateGoalProblem(m.Goal)
+		}
+		return ""
+	}
 	if m.Boolean {
 		if _, ok := m.Goal.(bool); !ok {
 			return fmt.Sprintf("x-epack-goal %s on a true-or-false value, want true or false", show(m.Goal))
@@ -83,10 +100,14 @@ func GoalProblem(m Measured) string {
 		return ""
 	}
 	goal, _ := m.Goal.(string)
-	if goal != "higher" && goal != "lower" {
-		return fmt.Sprintf("x-epack-goal %s on a number, want higher or lower", show(m.Goal))
+	if goal != "higher" && goal != "lower" && goal != "zero" {
+		return fmt.Sprintf("x-epack-goal %s on a number, want higher, lower, or zero", show(m.Goal))
 	}
-	if want := map[string]string{"floor": "higher", "ceil": "lower"}[m.Rounding]; want != "" && goal != want {
+	direction := goal
+	if goal == "zero" {
+		direction = "lower"
+	}
+	if want := map[string]string{"floor": "higher", "ceil": "lower"}[m.Rounding]; want != "" && direction != want {
 		return fmt.Sprintf("x-epack-goal %s disagrees with x-epack-rounding %s, which means %s", goal, m.Rounding, want)
 	}
 	return ""

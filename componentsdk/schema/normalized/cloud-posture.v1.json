@@ -7,19 +7,28 @@
       "description": "Version of this schema, always 1.0.0.",
       "type": "string",
       "const": "1.0.0",
-      "x-epack-label": "Schema version"
+      "x-epack-label": "Schema version",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "Output schema version this artifact was emitted at."
     },
     "collected_at": {
       "type": "string",
       "format": "date-time",
       "description": "ISO 8601 timestamp when data was collected",
-      "x-epack-label": "Collected at"
+      "x-epack-label": "Collected at",
+      "x-epack-kind": "date",
+      "x-epack-topic": "context",
+      "x-epack-summary": "When the collection ran."
     },
     "provider": {
       "type": "string",
       "enum": ["aws", "gcp", "azure", "other"],
       "description": "Cloud provider vendor",
-      "x-epack-label": "Provider"
+      "x-epack-label": "Provider",
+      "x-epack-kind": "identifier",
+      "x-epack-topic": "context",
+      "x-epack-summary": "The cloud provider these readings came from."
     },
     "accounts_expected": {
       "type": ["integer", "null"],
@@ -27,13 +36,17 @@
       "x-epack-level": "audit",
       "description": "Number of accounts the collection was configured to cover",
       "x-epack-label": "Accounts expected",
-      "x-epack-summary": "Accounts the collection was configured to cover."
+      "x-epack-summary": "Accounts the collection was configured to cover.",
+      "x-epack-kind": "count",
+      "x-epack-topic": "context"
     },
     "all_accounts_collected": {
       "type": ["boolean", "null"],
       "description": "Whether every account the collection was configured to cover answered",
       "x-epack-label": "All accounts collected",
-      "x-epack-summary": "Whether data was collected from every account the collection was configured to cover."
+      "x-epack-summary": "Whether data was collected from every account the collection was configured to cover.",
+      "x-epack-kind": "status",
+      "x-epack-topic": "context"
     },
     "accounts": {
       "type": "array",
@@ -44,7 +57,10 @@
             "type": "string",
             "x-epack-level": "audit",
             "description": "Account/project/subscription identifier",
-            "x-epack-label": "Account ID"
+            "x-epack-label": "Account ID",
+            "x-epack-kind": "identifier",
+            "x-epack-topic": "context",
+            "x-epack-summary": "Identifier of the cloud account this block describes."
           },
           "storage": {
             "type": ["object", "null"],
@@ -53,7 +69,8 @@
                 "type": ["boolean", "null"],
                 "description": "Whether the account has any storage resources. When false, the storage percentages are null",
                 "x-epack-label": "Storage resources present",
-                "x-epack-summary": "Whether the account has any storage resources."
+                "x-epack-summary": "Whether the account has any storage resources.",
+                "x-epack-kind": "status"
               },
               "storage_resource_count": {
                 "type": ["integer", "null"],
@@ -61,7 +78,9 @@
                 "x-epack-level": "audit",
                 "description": "Storage resources the storage percentages count, such as S3 buckets or Azure storage accounts",
                 "x-epack-label": "Storage resources",
-                "x-epack-summary": "Storage resources in the account, such as S3 buckets or Azure storage accounts."
+                "x-epack-summary": "Storage resources in the account, such as S3 buckets or Azure storage accounts.",
+                "x-epack-kind": "count",
+                "x-epack-empty": "No storage resources"
               },
               "encrypted_storage_resource_count": {
                 "type": ["integer", "null"],
@@ -69,7 +88,8 @@
                 "x-epack-level": "audit",
                 "description": "Storage resources encrypted at rest, with a key the provider manages or one the customer manages",
                 "x-epack-label": "Encrypted storage resources",
-                "x-epack-summary": "Storage resources encrypted at rest, with a key the provider manages or one the customer manages."
+                "x-epack-summary": "Storage resources encrypted at rest, with a key the provider manages or one the customer manages.",
+                "x-epack-kind": "count"
               },
               "public_access_blocked_storage_resource_count": {
                 "type": ["integer", "null"],
@@ -77,7 +97,8 @@
                 "x-epack-level": "audit",
                 "description": "Storage resources that refuse anonymous access to their data, such as S3 Block Public Access or Azure storage with blob public access turned off. Whether the internet can reach the resource at all is network_restricted_storage_resource_count",
                 "x-epack-label": "Storage resources with public access blocked",
-                "x-epack-summary": "Storage resources that refuse anonymous access to their data."
+                "x-epack-summary": "Storage resources that refuse anonymous access to their data.",
+                "x-epack-kind": "count"
               },
               "network_restricted_storage_resource_count": {
                 "type": ["integer", "null"],
@@ -85,7 +106,8 @@
                 "x-epack-level": "audit",
                 "description": "Storage resources that refuse traffic from the public internet: public network access is turned off, or only listed networks and private endpoints may connect",
                 "x-epack-label": "Network-restricted storage resources",
-                "x-epack-summary": "Storage resources that refuse traffic from the public internet."
+                "x-epack-summary": "Storage resources that refuse traffic from the public internet.",
+                "x-epack-kind": "count"
               },
               "encryption_pct": {
                 "type": ["number", "null"],
@@ -97,7 +119,8 @@
                 "x-epack-summary": "Share of storage resources encrypted at rest, with a key the provider manages or one the customer manages.",
                 "x-epack-numerator": "encrypted_storage_resource_count",
                 "x-epack-denominator": "storage_resource_count",
-                "x-epack-present": "storage_resources_present"
+                "x-epack-present": "storage_resources_present",
+                "x-epack-kind": "percent"
               },
               "public_access_blocked_pct": {
                 "type": ["number", "null"],
@@ -109,7 +132,8 @@
                 "x-epack-summary": "Share of storage resources that refuse anonymous access to their data.",
                 "x-epack-numerator": "public_access_blocked_storage_resource_count",
                 "x-epack-denominator": "storage_resource_count",
-                "x-epack-present": "storage_resources_present"
+                "x-epack-present": "storage_resources_present",
+                "x-epack-kind": "percent"
               },
               "network_restricted_pct": {
                 "type": ["number", "null"],
@@ -121,11 +145,13 @@
                 "x-epack-summary": "Share of storage resources that refuse traffic from the public internet.",
                 "x-epack-numerator": "network_restricted_storage_resource_count",
                 "x-epack-denominator": "storage_resource_count",
-                "x-epack-present": "storage_resources_present"
+                "x-epack-present": "storage_resources_present",
+                "x-epack-kind": "percent"
               }
             },
             "x-epack-label": "Storage",
-            "x-epack-summary": "Storage encryption, anonymous access, and network access for the account."
+            "x-epack-summary": "Storage encryption, anonymous access, and network access for the account.",
+            "x-epack-topic": "data_protection"
           },
           "database": {
             "type": ["object", "null"],
@@ -134,7 +160,9 @@
                 "type": ["boolean", "null"],
                 "description": "Whether the account has any managed databases, such as RDS instances, Aurora clusters, or Azure SQL databases. When false, the database percentages are null",
                 "x-epack-label": "Databases present",
-                "x-epack-summary": "Whether the account has any managed databases, such as RDS instances or Azure SQL databases."
+                "x-epack-summary": "Whether the account has any managed databases, such as RDS instances or Azure SQL databases.",
+                "x-epack-kind": "status",
+                "x-epack-topic": "data_protection"
               },
               "database_count": {
                 "type": ["integer", "null"],
@@ -142,7 +170,10 @@
                 "x-epack-level": "audit",
                 "description": "Managed databases in the account. The database percentages count these",
                 "x-epack-label": "Databases",
-                "x-epack-summary": "Managed databases in the account."
+                "x-epack-summary": "Managed databases in the account.",
+                "x-epack-kind": "count",
+                "x-epack-empty": "No databases",
+                "x-epack-topic": "data_protection"
               },
               "encrypted_database_count": {
                 "type": ["integer", "null"],
@@ -150,7 +181,9 @@
                 "x-epack-level": "audit",
                 "description": "Databases encrypted at rest, judged by the storage encryption type where the provider reports one",
                 "x-epack-label": "Encrypted databases",
-                "x-epack-summary": "Databases encrypted at rest."
+                "x-epack-summary": "Databases encrypted at rest.",
+                "x-epack-kind": "count",
+                "x-epack-topic": "data_protection"
               },
               "encryption_pct": {
                 "type": ["number", "null"],
@@ -162,7 +195,9 @@
                 "x-epack-rounding": "floor",
                 "description": "Percentage of databases encrypted at rest. Null when the account has no databases",
                 "x-epack-label": "Database encryption",
-                "x-epack-summary": "Share of databases encrypted at rest."
+                "x-epack-summary": "Share of databases encrypted at rest.",
+                "x-epack-kind": "percent",
+                "x-epack-topic": "data_protection"
               },
               "public_access_blocked_database_count": {
                 "type": ["integer", "null"],
@@ -170,7 +205,9 @@
                 "x-epack-level": "audit",
                 "description": "Databases that cannot be reached from the public internet",
                 "x-epack-label": "Databases with public access blocked",
-                "x-epack-summary": "Databases that cannot be reached from the public internet."
+                "x-epack-summary": "Databases that cannot be reached from the public internet.",
+                "x-epack-kind": "count",
+                "x-epack-topic": "network_security"
               },
               "public_access_blocked_pct": {
                 "type": ["number", "null"],
@@ -182,7 +219,9 @@
                 "x-epack-rounding": "floor",
                 "description": "Percentage of databases that cannot be reached from the public internet. Null when the account has no databases",
                 "x-epack-label": "Database public access blocked",
-                "x-epack-summary": "Share of databases that cannot be reached from the public internet."
+                "x-epack-summary": "Share of databases that cannot be reached from the public internet.",
+                "x-epack-kind": "percent",
+                "x-epack-topic": "network_security"
               },
               "multi_az_database_count": {
                 "type": ["integer", "null"],
@@ -190,7 +229,9 @@
                 "x-epack-level": "audit",
                 "description": "Databases that run across availability zones. For Aurora, this is read from the cluster",
                 "x-epack-label": "Multi-AZ databases",
-                "x-epack-summary": "Databases that run across more than one availability zone."
+                "x-epack-summary": "Databases that run across more than one availability zone.",
+                "x-epack-kind": "count",
+                "x-epack-topic": "backup_recovery"
               },
               "multi_az_pct": {
                 "type": ["number", "null"],
@@ -203,7 +244,9 @@
                 "x-epack-rounding": "floor",
                 "description": "Percentage of databases that run across availability zones. It is evidence about configuration only and does not show that recovery works. Null when the account has no databases",
                 "x-epack-label": "Database multi-AZ coverage",
-                "x-epack-summary": "Share of databases that run across more than one availability zone."
+                "x-epack-summary": "Share of databases that run across more than one availability zone.",
+                "x-epack-kind": "percent",
+                "x-epack-topic": "backup_recovery"
               }
             },
             "x-epack-label": "Database",
@@ -217,14 +260,20 @@
                 "description": "Whether an account-wide audit log of management activity is enabled, for example CloudTrail, Cloud Audit Logs, or an exported Azure Activity Log",
                 "x-epack-label": "Audit logging",
                 "x-epack-summary": "Whether an account-wide audit log of management activity, such as AWS CloudTrail, is enabled.",
-                "x-epack-goal": true
+                "x-epack-goal": true,
+                "x-epack-kind": "status",
+                "x-epack-on": "Enabled",
+                "x-epack-off": "Disabled"
               },
               "audit_log_all_regions": {
                 "type": ["boolean", "null"],
                 "description": "Whether the audit log covers every region the account uses. True where the provider's audit log is global",
                 "x-epack-label": "Audit logging in every region",
                 "x-epack-summary": "Whether the audit log covers every region the account uses. A global audit log covers every region.",
-                "x-epack-goal": true
+                "x-epack-goal": true,
+                "x-epack-kind": "status",
+                "x-epack-on": "Enabled",
+                "x-epack-off": "Disabled"
               },
               "cloudtrail_enabled": {
                 "type": ["boolean", "null"],
@@ -233,7 +282,11 @@
                 "description": "Deprecated alias of audit_log_enabled, with the same value. Removed in v2",
                 "x-epack-label": "Audit logging (earlier name)",
                 "x-epack-summary": "Whether an account-wide audit log of management activity is enabled. It is the earlier name of Audit logging and has the same value.",
-                "x-epack-goal": true
+                "x-epack-goal": true,
+                "x-epack-kind": "status",
+                "x-epack-topic": "context",
+                "x-epack-on": "Enabled",
+                "x-epack-off": "Disabled"
               },
               "cloudtrail_multiregion": {
                 "type": ["boolean", "null"],
@@ -242,11 +295,16 @@
                 "description": "Deprecated alias of audit_log_all_regions, with the same value. Removed in v2",
                 "x-epack-label": "Audit logging, every region (earlier name)",
                 "x-epack-summary": "Whether the audit log covers every region the account uses. It is the earlier name of Audit logging in every region and has the same value.",
-                "x-epack-goal": true
+                "x-epack-goal": true,
+                "x-epack-kind": "status",
+                "x-epack-topic": "context",
+                "x-epack-on": "Enabled",
+                "x-epack-off": "Disabled"
               }
             },
             "x-epack-label": "Logging",
-            "x-epack-summary": "Audit logging for the account."
+            "x-epack-summary": "Audit logging for the account.",
+            "x-epack-topic": "logging_monitoring"
           },
           "network": {
             "type": ["object", "null"],
@@ -255,7 +313,8 @@
                 "type": ["boolean", "null"],
                 "description": "Whether the account has any security groups or network security groups, or firewall rules on Google Cloud. When false, the network percentages are null",
                 "x-epack-label": "Security groups present",
-                "x-epack-summary": "Whether the account has any security groups. On Google Cloud these are firewall rules."
+                "x-epack-summary": "Whether the account has any security groups. On Google Cloud these are firewall rules.",
+                "x-epack-kind": "status"
               },
               "security_group_count": {
                 "type": ["integer", "null"],
@@ -263,7 +322,9 @@
                 "x-epack-level": "audit",
                 "description": "Security groups or network security groups, or firewall rules on Google Cloud. The network percentages count these",
                 "x-epack-label": "Security groups",
-                "x-epack-summary": "Security groups in the account. On Google Cloud these are firewall rules."
+                "x-epack-summary": "Security groups in the account. On Google Cloud these are firewall rules.",
+                "x-epack-kind": "count",
+                "x-epack-empty": "No security groups"
               },
               "ssh_open_security_group_count": {
                 "type": ["integer", "null"],
@@ -272,7 +333,8 @@
                 "description": "Security groups that let a connection to port 22 in from any address, with their rules applied as the cloud applies them, so a deny rule processed first closes the port. Any address means every IPv4 or IPv6 address, or the cloud's tag for the internet. Each security group is judged on its own rules. Network ACLs and other subnet-level rules are not considered.",
                 "x-epack-label": "Security groups open to SSH",
                 "x-epack-summary": "Security groups that let an SSH connection (port 22) in from any address.",
-                "x-epack-goal": "lower"
+                "x-epack-goal": "zero",
+                "x-epack-kind": "count"
               },
               "rdp_open_security_group_count": {
                 "type": ["integer", "null"],
@@ -281,7 +343,8 @@
                 "description": "Security groups that let a connection to port 3389 in from any address, with their rules applied as the cloud applies them, so a deny rule processed first closes the port. Any address means every IPv4 or IPv6 address, or the cloud's tag for the internet. Each security group is judged on its own rules. Network ACLs and other subnet-level rules are not considered.",
                 "x-epack-label": "Security groups open to RDP",
                 "x-epack-summary": "Security groups that let an RDP connection (port 3389) in from any address.",
-                "x-epack-goal": "lower"
+                "x-epack-goal": "zero",
+                "x-epack-kind": "count"
               },
               "ssh_open_to_world_pct": {
                 "type": ["number", "null"],
@@ -293,7 +356,9 @@
                 "x-epack-summary": "Share of security groups that let an SSH connection (port 22) in from any address.",
                 "x-epack-numerator": "ssh_open_security_group_count",
                 "x-epack-denominator": "security_group_count",
-                "x-epack-present": "security_groups_present"
+                "x-epack-present": "security_groups_present",
+                "x-epack-kind": "percent",
+                "x-epack-goal": "zero"
               },
               "rdp_open_to_world_pct": {
                 "type": ["number", "null"],
@@ -305,11 +370,14 @@
                 "x-epack-summary": "Share of security groups that let an RDP connection (port 3389) in from any address.",
                 "x-epack-numerator": "rdp_open_security_group_count",
                 "x-epack-denominator": "security_group_count",
-                "x-epack-present": "security_groups_present"
+                "x-epack-present": "security_groups_present",
+                "x-epack-kind": "percent",
+                "x-epack-goal": "zero"
               }
             },
             "x-epack-label": "Network",
-            "x-epack-summary": "Internet exposure of the account's security groups."
+            "x-epack-summary": "Internet exposure of the account's security groups.",
+            "x-epack-topic": "network_security"
           },
           "backup": {
             "type": ["object", "null"],
@@ -320,11 +388,13 @@
                 "description": "Minimum backup retention period across all backup-enabled resources (days). Null when no resource has backups enabled. Left out with a gap when a read failed",
                 "x-epack-label": "Minimum retention (days)",
                 "x-epack-summary": "Shortest backup retention period, in days, across the account's resources that have backups enabled.",
-                "x-epack-null": "No resources have backups enabled"
+                "x-epack-null": "No resources have backups enabled",
+                "x-epack-kind": "count"
               }
             },
             "x-epack-label": "Backup",
-            "x-epack-summary": "Backup retention for the account."
+            "x-epack-summary": "Backup retention for the account.",
+            "x-epack-topic": "backup_recovery"
           },
           "threat_detection": {
             "type": ["object", "null"],
@@ -334,7 +404,9 @@
                 "description": "True when threat detection, such as Amazon GuardDuty, is on in every enabled region",
                 "x-epack-label": "Threat detection enabled",
                 "x-epack-summary": "Whether threat detection, such as Amazon GuardDuty, is on in every region the account has enabled.",
-                "x-epack-goal": true
+                "x-epack-goal": true,
+                "x-epack-kind": "status",
+                "x-epack-topic": "logging_monitoring"
               }
             },
             "x-epack-label": "Threat detection",
@@ -353,7 +425,9 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.members.local_member_count"},
                 "description": "Number of human user identities that can sign in to the account. mfa_coverage_pct counts these users. The same value is members.local_member_count in evidencepack/access-posture@v1",
                 "x-epack-label": "IAM users",
-                "x-epack-summary": "Human users who can sign in to the account directly."
+                "x-epack-summary": "Human users who can sign in to the account directly.",
+                "x-epack-kind": "count",
+                "x-epack-empty": "No IAM users"
               },
               "mfa_coverage_pct": {
                 "type": ["number", "null"],
@@ -363,7 +437,9 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.members.local_mfa_coverage_pct"},
                 "description": "Percentage of human user identities that can sign in to the account and have MFA enabled. The same value is members.local_mfa_coverage_pct in evidencepack/access-posture@v1",
                 "x-epack-label": "IAM users with MFA (%)",
-                "x-epack-summary": "Share of the account's human users who have MFA enabled."
+                "x-epack-summary": "Share of the account's human users who have MFA enabled.",
+                "x-epack-kind": "percent",
+                "x-epack-denominator": "user_count"
               },
               "root_mfa_enabled": {
                 "type": ["boolean", "null"],
@@ -371,7 +447,10 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.root.root_mfa_coverage_pct"},
                 "description": "Whether the account's highest-privilege owner identity (the AWS root user, a Google Cloud organization administrator, an Azure Global Administrator) has MFA enabled. In evidencepack/access-posture@v1, it is true when root.root_mfa_coverage_pct is 100",
                 "x-epack-label": "Owner MFA enabled",
-                "x-epack-summary": "Whether the account's highest-privilege owner has MFA enabled."
+                "x-epack-summary": "Whether the account's highest-privilege owner has MFA enabled.",
+                "x-epack-kind": "status",
+                "x-epack-on": "Root has MFA or no root login",
+                "x-epack-off": "Root has no MFA"
               },
               "root_access_protected": {
                 "type": ["boolean", "null"],
@@ -379,7 +458,10 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.root.root_mfa_coverage_pct"},
                 "description": "Whether the account's highest-privilege owner identity (the AWS root user, a Google Cloud organization administrator, an Azure Global Administrator) is protected from password-only use, by MFA or by having no standing credentials. In evidencepack/access-posture@v1, it is true when root.root_mfa_coverage_pct is 100 and root.root_access_keys_present is false",
                 "x-epack-label": "Owner access protected",
-                "x-epack-summary": "Whether the account's highest-privilege owner is protected from password-only use."
+                "x-epack-summary": "Whether the account's highest-privilege owner is protected from password-only use.",
+                "x-epack-kind": "status",
+                "x-epack-on": "Protected",
+                "x-epack-off": "Not protected"
               },
               "access_key_user_count": {
                 "type": ["integer", "null"],
@@ -388,7 +470,9 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.credentials.credential_count"},
                 "description": "Number of users with an active long-lived programmatic credential (access keys, service account keys, client secrets). access_key_rotation_compliant_pct counts these users. The same value is credentials.credential_count in evidencepack/access-posture@v1",
                 "x-epack-label": "Users with access keys",
-                "x-epack-summary": "Users with an active long-lived credential, such as an access key."
+                "x-epack-summary": "Users with an active long-lived credential, such as an access key.",
+                "x-epack-kind": "count",
+                "x-epack-empty": "No access keys"
               },
               "access_key_rotation_compliant_pct": {
                 "type": ["number", "null"],
@@ -398,7 +482,9 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.credentials.rotation_overdue_pct"},
                 "description": "Percentage of users with an active long-lived programmatic credential (access keys, service account keys, client secrets) whose active credentials are all rotated within policy (typically 90 days). In evidencepack/access-posture@v1, credentials.rotation_overdue_pct counts the keys not rotated in time instead",
                 "x-epack-label": "Access keys rotated (%)",
-                "x-epack-summary": "Share of users with long-lived credentials whose credentials are all rotated within policy."
+                "x-epack-summary": "Share of users with long-lived credentials whose credentials are all rotated within policy.",
+                "x-epack-kind": "percent",
+                "x-epack-denominator": "access_key_user_count"
               },
               "saml_provider_count": {
                 "type": ["integer", "null"],
@@ -407,11 +493,14 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1"},
                 "description": "Number of SAML identity providers the account trusts directly for sign-in. A provider created by a workforce sign-in service such as AWS IAM Identity Center is not counted. Nothing in evidencepack/access-posture@v1 replaces it",
                 "x-epack-label": "SAML providers",
-                "x-epack-summary": "SAML identity providers the account trusts directly for sign-in."
+                "x-epack-summary": "SAML identity providers the account trusts directly for sign-in.",
+                "x-epack-kind": "count",
+                "x-epack-empty": "No SAML providers"
               }
             },
             "x-epack-label": "IAM",
-            "x-epack-summary": "Users, owner access and long-lived credentials in the account."
+            "x-epack-summary": "Users, owner access and long-lived credentials in the account.",
+            "x-epack-topic": "identity_access"
           },
           "vuln_scanning": {
             "type": ["object", "null"],
@@ -425,7 +514,10 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/vuln-scanning@v1", "path": "$.scanners[*].enabled"},
                 "description": "Whether vulnerability scanning is enabled (Inspector/Security Command Center/Defender). In evidencepack/vuln-scanning@v1, each entry in scanners has its own enabled value",
                 "x-epack-label": "Vulnerability scanning enabled",
-                "x-epack-summary": "Whether vulnerability scanning is on in the account."
+                "x-epack-summary": "Whether vulnerability scanning is on in the account.",
+                "x-epack-kind": "status",
+                "x-epack-on": "Enabled",
+                "x-epack-off": "Disabled"
               },
               "unpatched_pct": {
                 "type": ["number", "null"],
@@ -435,11 +527,14 @@
                 "x-epack-replaced-by": {"schema": "evidencepack/vuln-scanning@v1"},
                 "description": "Percentage of scanned resources with unpatched vulnerabilities. Nothing in evidencepack/vuln-scanning@v1 replaces it",
                 "x-epack-label": "Unpatched resources (%)",
-                "x-epack-summary": "Share of scanned resources with unpatched vulnerabilities."
+                "x-epack-summary": "Share of scanned resources with unpatched vulnerabilities.",
+                "x-epack-kind": "percent",
+                "x-epack-goal": "zero"
               }
             },
             "x-epack-label": "Vulnerability scanning",
-            "x-epack-summary": "Vulnerability scanning in the account."
+            "x-epack-summary": "Vulnerability scanning in the account.",
+            "x-epack-topic": "vulnerability_management"
           }
         }
       },
@@ -458,7 +553,10 @@
           "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.sign_in.sso_configured", "same": true},
           "description": "Whether people can sign in to any of the accounts through the workforce sign-in service. The same value is sign_in.sso_configured in evidencepack/access-posture@v1",
           "x-epack-label": "Workforce sign-in in use",
-          "x-epack-summary": "Whether people can sign in to any of the accounts through the workforce sign-in service."
+          "x-epack-summary": "Whether people can sign in to any of the accounts through the workforce sign-in service.",
+          "x-epack-kind": "status",
+          "x-epack-on": "In use",
+          "x-epack-off": "Not in use"
         },
         "user_count": {
           "type": ["integer", "null"],
@@ -467,7 +565,8 @@
           "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1", "path": "$.members.sso_member_count", "same": true},
           "description": "Number of users in the workforce sign-in service's directory. The same value is members.sso_member_count in evidencepack/access-posture@v1",
           "x-epack-label": "Workforce sign-in users",
-          "x-epack-summary": "Users in the workforce sign-in service's directory."
+          "x-epack-summary": "Users in the workforce sign-in service's directory.",
+          "x-epack-kind": "count"
         },
         "mfa_source": {
           "type": ["string", "null"],
@@ -476,11 +575,13 @@
           "x-epack-replaced-by": {"schema": "evidencepack/access-posture@v1"},
           "description": "Where the workforce sign-in service's users have MFA set. It is sign_in_service when the service itself sets it, external_idp when an external identity provider that the users come from sets it, and unknown when the collector cannot tell. Nothing in evidencepack/access-posture@v1 replaces it",
           "x-epack-label": "MFA source",
-          "x-epack-summary": "Where the workforce sign-in service's users have MFA set."
+          "x-epack-summary": "Where the workforce sign-in service's users have MFA set.",
+          "x-epack-kind": "enum"
         }
       },
       "x-epack-label": "Workforce sign-in",
-      "x-epack-summary": "The central sign-in service people use for the accounts, such as AWS IAM Identity Center."
+      "x-epack-summary": "The central sign-in service people use for the accounts, such as AWS IAM Identity Center.",
+      "x-epack-topic": "identity_access"
     }
   }
 }

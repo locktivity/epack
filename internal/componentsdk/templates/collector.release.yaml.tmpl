@@ -92,6 +92,10 @@ jobs:
           for f in *.intoto.jsonl; do
             [ -f "$f" ] && cp "$f" "${f%.intoto.jsonl}.sigstore.json"
           done
+          # Save the manifest, which lists what this version collects. The
+          # release fails here if --describe fails.
+          chmod +x ./{{.BinaryName}}-linux-amd64
+          ./{{.BinaryName}}-linux-amd64 --describe > {{.BinaryName}}.manifest.json
           # Create checksums
           sha256sum -- * > checksums.txt
 

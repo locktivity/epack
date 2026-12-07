@@ -1,0 +1,47 @@
+{
+  "schema": "evidencepack/collector-manifest@v1",
+  "collector": {
+    "name": "demo",
+    "version": "v1.0.0"
+  },
+  "protocol_version": 1,
+  "schemas": {
+    "artifacts/demo.json": {
+      "type": "object",
+      "properties": {
+        "kept": {
+          "type": "integer",
+          "x-epack-kind": "count",
+          "x-epack-label": "Kept",
+          "x-epack-summary": "Users."
+        },
+        "gone": {
+          "type": "boolean",
+          "x-epack-kind": "status",
+          "x-epack-label": "Gone",
+          "x-epack-summary": "Whether it is gone."
+        },
+        "moves": {
+          "type": "integer",
+          "x-epack-label": "Moves",
+          "x-epack-summary": "Moves up."
+        },
+        "redefined": {
+          "type": "integer",
+          "x-epack-label": "Redefined",
+          "x-epack-summary": "Counts users with MFA."
+        },
+        "pct": {
+          "type": "integer",
+          "x-epack-label": "Share",
+          "x-epack-summary": "Share of users."
+        },
+        "old_name": {
+          "type": "integer",
+          "x-epack-label": "Old name",
+          "x-epack-summary": "A count."
+        }
+      }
+    }
+  }
+}

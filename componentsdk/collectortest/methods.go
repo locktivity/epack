@@ -76,23 +76,29 @@ func (k *kit) checkMethods() {
 		if len(missing) == 0 {
 			continue
 		}
-		fields := sortedKeys(missing)
-		shown := fields[:min(len(fields), maxMethodFields)]
-		more := ""
-		if len(fields) > len(shown) {
-			more = fmt.Sprintf(", and %d more", len(fields)-len(shown))
-		}
+		fields := firstFew(sortedKeys(missing), maxMethodFields, ", ")
 		if normalized {
-			k.violate("methods", path, "%s has no x-epack-method for %s%s. Add one plain sentence on how the collector measures "+
+			k.violate("methods", path, "%s has no x-epack-method for %s. Add one plain sentence on how the collector measures "+
 				"each value to CollectorSpec.Methods under %s, or record the detailed value it copies with Recorder.Mirror",
-				path, strings.Join(shown, ", "), more, a.Schema)
+				path, fields, a.Schema)
 			continue
 		}
-		k.violate("methods", path, "%s has no x-epack-method for %s%s, which a trust run writes and a profile can test. Add one "+
+		k.violate("methods", path, "%s has no x-epack-method for %s, which a trust run writes and a profile can test. Add one "+
 			"plain sentence on how the collector measures each value to the collector's schema, or mark the field, or the whole "+
 			"artifact when a normalized artifact carries what profiles read, for the audit level with x-epack-level",
-			path, strings.Join(shown, ", "), more)
+			path, fields)
 	}
+}
+
+// firstFew joins the first most of items with sep. When it leaves items out,
+// it adds how many.
+func firstFew(items []string, most int, sep string) string {
+	shown := items[:min(len(items), most)]
+	out := strings.Join(shown, sep)
+	if len(items) > len(shown) {
+		out += fmt.Sprintf(", and %d more", len(items)-len(shown))
+	}
+	return out
 }
 
 // within reports whether pointer is one of pointers or inside one.
