@@ -34,72 +34,87 @@ type FieldChange struct {
 	To       string `json:"to,omitempty"`
 }
 
+// lists returns every list in c, so code that treats them alike does not
+// name each one.
+func (c *ManifestChanges) lists() []*[]FieldChange {
+	return []*[]FieldChange{&c.Added, &c.Removed, &c.Moved, &c.Redefined, &c.Denominators, &c.Deprecated}
+}
+
 // Empty reports whether nothing changed.
 func (c ManifestChanges) Empty() bool {
-	return len(c.Added)+len(c.Removed)+len(c.Moved)+len(c.Redefined)+len(c.Denominators)+len(c.Deprecated) == 0
+	for _, list := range c.lists() {
+		if len(*list) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // CompareManifests compares what two manifests' schemas say about each
 // field. A field's label comes from the newer version where it has one.
 func CompareManifests(older, newer CollectorManifest) (ManifestChanges, error) {
-	c := ManifestChanges{
-		Added: []FieldChange{}, Removed: []FieldChange{}, Moved: []FieldChange{},
-		Redefined: []FieldChange{}, Denominators: []FieldChange{}, Deprecated: []FieldChange{},
+	var c ManifestChanges
+	for _, list := range c.lists() {
+		*list = []FieldChange{}
 	}
-	before, err := older.Fields("")
+	olderFields, err := older.Fields("")
 	if err != nil {
 		return c, err
 	}
-	after, err := newer.Fields("")
+	newerFields, err := newer.Fields("")
 	if err != nil {
 		return c, err
 	}
 	type key struct{ artifact, pointer string }
-	old := make(map[key]ManifestField, len(before))
-	for _, f := range before {
-		old[key{f.Artifact, f.Pointer}] = f
+	was := make(map[key]ManifestField, len(olderFields))
+	for _, f := range olderFields {
+		was[key{f.Artifact, f.Pointer}] = f
 	}
-	seen := map[key]bool{}
-	for _, n := range after {
+	kept := map[key]bool{}
+	for _, n := range newerFields {
 		k := key{n.Artifact, n.Pointer}
-		seen[k] = true
-		o, ok := old[k]
-		change := FieldChange{Artifact: n.Artifact, Pointer: n.Pointer, Label: cmp.Or(n.Label, o.Label)}
+		o, ok := was[k]
 		if !ok {
-			change.Level = n.Level
-			c.Added = append(c.Added, change)
+			c.Added = append(c.Added, FieldChange{Artifact: n.Artifact, Pointer: n.Pointer, Label: n.Label, Level: n.Level})
 			continue
 		}
-		if o.Level != n.Level {
-			moved := change
-			moved.From, moved.To = o.Level, n.Level
-			c.Moved = append(c.Moved, moved)
-		}
-		if before, after := definition(o), definition(n); before != "" && after != "" && before != after {
-			redefined := change
-			redefined.From, redefined.To = before, after
-			c.Redefined = append(c.Redefined, redefined)
-		}
-		if o.Denominator != n.Denominator {
-			den := change
-			den.From, den.To = o.Denominator, n.Denominator
-			c.Denominators = append(c.Denominators, den)
-		}
-		if n.Deprecated && !o.Deprecated {
-			c.Deprecated = append(c.Deprecated, change)
-		}
+		kept[k] = true
+		c.addChanges(o, n)
 	}
-	for _, o := range before {
-		if !seen[key{o.Artifact, o.Pointer}] {
+	for _, o := range olderFields {
+		if !kept[key{o.Artifact, o.Pointer}] {
 			c.Removed = append(c.Removed, FieldChange{Artifact: o.Artifact, Pointer: o.Pointer, Label: o.Label, Level: o.Level})
 		}
 	}
-	for _, list := range []*[]FieldChange{&c.Added, &c.Removed, &c.Moved, &c.Redefined, &c.Denominators, &c.Deprecated} {
+	for _, list := range c.lists() {
 		slices.SortFunc(*list, func(a, b FieldChange) int {
 			return cmp.Or(cmp.Compare(a.Artifact, b.Artifact), cmp.Compare(a.Pointer, b.Pointer))
 		})
 	}
 	return c, nil
+}
+
+// addChanges records how a field that is in both versions differs between
+// them.
+func (c *ManifestChanges) addChanges(o, n ManifestField) {
+	change := FieldChange{Artifact: n.Artifact, Pointer: n.Pointer, Label: cmp.Or(n.Label, o.Label)}
+	if o.Level != n.Level {
+		c.Moved = append(c.Moved, change.fromTo(o.Level, n.Level))
+	}
+	if was, is := definition(o), definition(n); was != "" && is != "" && was != is {
+		c.Redefined = append(c.Redefined, change.fromTo(was, is))
+	}
+	if o.Denominator != n.Denominator {
+		c.Denominators = append(c.Denominators, change.fromTo(o.Denominator, n.Denominator))
+	}
+	if n.Deprecated && !o.Deprecated {
+		c.Deprecated = append(c.Deprecated, change)
+	}
+}
+
+func (f FieldChange) fromTo(from, to string) FieldChange {
+	f.From, f.To = from, to
+	return f
 }
 
 func definition(f ManifestField) string {

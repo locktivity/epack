@@ -88,8 +88,8 @@ func GoalProblem(m Measured) string {
 		return ""
 	}
 	if m.Kind == "date" {
-		if m.Goal != "later" && m.Goal != "earlier" {
-			return fmt.Sprintf("x-epack-goal %s on a date, want later or earlier", show(m.Goal))
+		if !dateGoal(m.Goal) {
+			return dateGoalProblem(m.Goal)
 		}
 		return ""
 	}

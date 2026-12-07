@@ -3,6 +3,7 @@
 package collectorcmd
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -86,27 +87,37 @@ func writeDescribeText(w io.Writer, m componentsdk.CollectorManifest, level stri
 	if m.Description != "" {
 		fmt.Fprintf(&b, "%s\n", m.Description)
 	}
-	if len(m.Levels) > 0 {
-		levels, err := componentsdk.ParseLevels(m.Levels)
-		if err != nil {
-			return err
-		}
-		for _, name := range []componentsdk.Level{componentsdk.LevelTrust, componentsdk.LevelAudit, componentsdk.LevelInternal} {
-			l := levels[name]
-			fmt.Fprintf(&b, "\n%s: %s\n  %s\n", name, l.Question, l.Summary)
-			if len(l.Access) > 0 {
-				fmt.Fprintf(&b, "  Access: %s\n", strings.Join(l.Access, ", "))
-			}
-		}
+	if err := writeLevels(&b, m.Levels); err != nil {
+		return err
 	}
-	scope := "every level"
-	if level != "" {
-		scope = level
-	}
-	fmt.Fprintf(&b, "\nFields at %s: %d\n", scope, len(fields))
+	fmt.Fprintf(&b, "\nFields at %s: %d\n", cmp.Or(level, "every level"), len(fields))
 	if _, err := io.WriteString(w, b.String()); err != nil {
 		return err
 	}
+	return writeFieldTable(w, fields)
+}
+
+// writeLevels writes the question, summary, and access of each level.
+func writeLevels(b *strings.Builder, raw json.RawMessage) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	levels, err := componentsdk.ParseLevels(raw)
+	if err != nil {
+		return err
+	}
+	for _, name := range []componentsdk.Level{componentsdk.LevelTrust, componentsdk.LevelAudit, componentsdk.LevelInternal} {
+		l := levels[name]
+		fmt.Fprintf(b, "\n%s: %s\n  %s\n", name, l.Question, l.Summary)
+		if len(l.Access) > 0 {
+			fmt.Fprintf(b, "  Access: %s\n", strings.Join(l.Access, ", "))
+		}
+	}
+	return nil
+}
+
+// writeFieldTable writes one row for each field, under its artifact.
+func writeFieldTable(w io.Writer, fields []componentsdk.ManifestField) error {
 	tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
 	artifact := ""
 	for _, f := range fields {

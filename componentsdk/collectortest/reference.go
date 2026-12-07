@@ -2,8 +2,6 @@ package collectortest
 
 import (
 	"encoding/json"
-	"fmt"
-	"strings"
 
 	"github.com/locktivity/epack/internal/outputcheck"
 )
@@ -23,6 +21,13 @@ import (
 const maxReferenceFields = 5
 
 func (k *kit) checkReference() {
+	k.checkReferenceKeywords()
+	k.checkReferenceValues()
+}
+
+// checkReferenceKeywords reports each x-epack keyword in the collector's
+// schemas with a value that is not allowed.
+func (k *kit) checkReferenceKeywords() {
 	schemas := k.suite.Spec.ArtifactSchemas()
 	for _, key := range sortedKeys(schemas) {
 		var root any
@@ -33,6 +38,12 @@ func (k *kit) checkReference() {
 			k.violate("reference", key, "%s %s", key, p)
 		}
 	}
+}
+
+// checkReferenceValues reports the numbers and true-or-false values in the
+// clean scenario's artifacts that have no kind, the wrong kind, or no topic.
+// Each artifact gets one violation per problem, with the fields that have it.
+func (k *kit) checkReferenceValues() {
 	byPath := artifactsByPath(k.baseline.Artifacts)
 	for _, path := range sortedKeys(byPath) {
 		a := byPath[path]
@@ -41,25 +52,19 @@ func (k *kit) checkReference() {
 		if sch == nil || err != nil {
 			continue
 		}
-		problems := map[string]map[string]bool{}
+		fieldsWith := map[string]map[string]bool{}
 		for _, v := range outputcheck.MeasuredValues(sch, doc) {
 			for _, p := range outputcheck.MeasuredProblem(v) {
-				if problems[p] == nil {
-					problems[p] = map[string]bool{}
+				if fieldsWith[p] == nil {
+					fieldsWith[p] = map[string]bool{}
 				}
-				problems[p][anyIndex(v.Pointer)] = true
+				fieldsWith[p][anyIndex(v.Pointer)] = true
 			}
 		}
-		for _, p := range sortedKeys(problems) {
-			fields := sortedKeys(problems[p])
-			shown := fields[:min(len(fields), maxReferenceFields)]
-			more := ""
-			if len(fields) > len(shown) {
-				more = fmt.Sprintf(", and %d more", len(fields)-len(shown))
-			}
-			k.violate("reference", path, "%s: %s for %s%s. Give each number a kind of count, percent, or another the protocol "+
+		for _, p := range sortedKeys(fieldsWith) {
+			k.violate("reference", path, "%s: %s for %s. Give each number a kind of count, percent, or another the protocol "+
 				"lists, each true-or-false value the kind status, and each value a topic, or context where no reviewer judges it",
-				path, p, strings.Join(shown, ", "), more)
+				path, p, firstFew(sortedKeys(fieldsWith[p]), maxReferenceFields, ", "))
 		}
 	}
 }

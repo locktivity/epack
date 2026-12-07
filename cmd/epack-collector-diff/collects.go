@@ -52,24 +52,36 @@ func renderCollects(c *componentsdk.ManifestChanges, maxRows int) string {
 		b.WriteString("No field was added, removed, moved between levels, or redefined.\n")
 		return b.String()
 	}
+	b.WriteString(collectsSummary(c) + "\n")
+	writeTable(&b, "\n| Field | Change | Base | Head |\n| --- | --- | --- | --- |\n", collectsRows(c), maxRows, "fields")
+	return b.String()
+}
+
+// collectsSummary returns one sentence that counts each kind of change.
+func collectsSummary(c *componentsdk.ManifestChanges) string {
 	var parts []string
-	add := func(n int, one, many string) {
-		if n > 0 {
-			parts = append(parts, count(n, one, many))
+	for _, kind := range []struct {
+		n         int
+		one, many string
+	}{
+		{len(c.Added), "field added", "fields added"},
+		{len(c.Removed), "field removed", "fields removed"},
+		{len(c.Moved), "field moved between levels", "fields moved between levels"},
+		{len(c.Redefined), "field redefined", "fields redefined"},
+		{len(c.Denominators), "denominator changed", "denominators changed"},
+		{len(c.Deprecated), "field deprecated", "fields deprecated"},
+	} {
+		if kind.n > 0 {
+			parts = append(parts, count(kind.n, kind.one, kind.many))
 		}
 	}
-	add(len(c.Added), "field added", "fields added")
-	add(len(c.Removed), "field removed", "fields removed")
-	add(len(c.Moved), "field moved between levels", "fields moved between levels")
-	add(len(c.Redefined), "field redefined", "fields redefined")
-	add(len(c.Denominators), "denominator changed", "denominators changed")
-	add(len(c.Deprecated), "field deprecated", "fields deprecated")
-	b.WriteString(strings.ToUpper(parts[0][:1]) + parts[0][1:])
-	if len(parts) > 1 {
-		b.WriteString(", " + strings.Join(parts[1:], ", "))
-	}
-	b.WriteString(".\n")
+	sentence := strings.Join(parts, ", ") + "."
+	return strings.ToUpper(sentence[:1]) + sentence[1:]
+}
 
+// collectsRows returns one table row for each change. Removed fields come
+// first and added fields last.
+func collectsRows(c *componentsdk.ManifestChanges) []string {
 	var rows []string
 	row := func(f componentsdk.FieldChange, change, before, after string) {
 		name := code(f.Artifact + "#" + f.Pointer)
@@ -96,17 +108,7 @@ func renderCollects(c *componentsdk.ManifestChanges, maxRows int) string {
 	for _, f := range c.Added {
 		row(f, "Added", "absent", text(f.Level))
 	}
-	shown := rows[:min(len(rows), maxRows)]
-	if len(shown) > 0 {
-		b.WriteString("\n| Field | Change | Base | Head |\n| --- | --- | --- | --- |\n")
-		for _, r := range shown {
-			b.WriteString(r)
-		}
-		if len(shown) < len(rows) {
-			fmt.Fprintf(&b, "\nThe table shows the first %d of %d fields.\n", len(shown), len(rows))
-		}
-	}
-	return b.String()
+	return rows
 }
 
 func orNone(s string) string {

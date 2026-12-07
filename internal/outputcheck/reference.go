@@ -1,6 +1,7 @@
 package outputcheck
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"slices"
@@ -170,49 +171,57 @@ func ReferenceProblems(root any) []string {
 
 func keywordProblems(n map[string]any, at string) []string {
 	var out []string
-	where := at
-	if where == "" {
-		where = "the schema's root"
+	where := cmp.Or(at, "the schema's root")
+	report := func(format string, args ...any) {
+		out = append(out, where+": "+fmt.Sprintf(format, args...))
 	}
-	text := func(key string) (string, bool, bool) {
-		raw, ok := n[key]
-		if !ok {
-			return "", false, true
-		}
-		s, isText := raw.(string)
-		return s, true, isText && strings.TrimSpace(s) != ""
+	if raw, ok := n["x-epack-kind"]; ok && !slices.Contains(Kinds, textOf(raw)) {
+		report("x-epack-kind %s is not one of %s", show(raw), strings.Join(Kinds, ", "))
 	}
-	if kind, ok, valid := text("x-epack-kind"); ok && (!valid || !slices.Contains(Kinds, kind)) {
-		out = append(out, fmt.Sprintf("%s: x-epack-kind %s is not one of %s", where, show(n["x-epack-kind"]), strings.Join(Kinds, ", ")))
+	if raw, ok := n["x-epack-topic"]; ok && textOf(raw) != ContextTopic && !slices.Contains(Topics, textOf(raw)) {
+		report("x-epack-topic %s is not one of %s, or %s", show(raw), strings.Join(Topics, ", "), ContextTopic)
 	}
-	if topic, ok, valid := text("x-epack-topic"); ok && (!valid || (topic != ContextTopic && !slices.Contains(Topics, topic))) {
-		out = append(out, fmt.Sprintf("%s: x-epack-topic %s is not one of %s, or %s", where, show(n["x-epack-topic"]), strings.Join(Topics, ", "), ContextTopic))
-	}
-	if source, ok, valid := text("x-epack-source"); ok {
-		u, err := url.Parse(source)
-		if !valid || err != nil || u.Scheme != "https" || u.Host == "" {
-			out = append(out, fmt.Sprintf("%s: x-epack-source %s is not an https URL", where, show(n["x-epack-source"])))
-		}
+	if raw, ok := n["x-epack-source"]; ok && !httpsURL(textOf(raw)) {
+		report("x-epack-source %s is not an https URL", show(raw))
 	}
 	for _, key := range []string{"x-epack-on", "x-epack-off", "x-epack-empty"} {
-		if _, ok, valid := text(key); ok && !valid {
-			out = append(out, fmt.Sprintf("%s: %s %s is not text", where, key, show(n[key])))
+		if raw, ok := n[key]; ok && strings.TrimSpace(textOf(raw)) == "" {
+			report("%s %s is not text", key, show(raw))
 		}
 	}
 	if raw, ok := n["x-epack-personal"]; ok && raw != true {
-		out = append(out, fmt.Sprintf("%s: x-epack-personal %s, want true or no keyword", where, show(raw)))
+		report("x-epack-personal %s, want true or no keyword", show(raw))
 	}
 	if goal, ok := n["x-epack-goal"]; ok {
 		dated := n["x-epack-kind"] == "date"
-		later := goal == "later" || goal == "earlier"
 		switch {
-		case dated && !later:
-			out = append(out, fmt.Sprintf("%s: x-epack-goal %s on a date, want later or earlier", where, show(goal)))
-		case !dated && later:
-			out = append(out, fmt.Sprintf("%s: x-epack-goal %s is for a date, and the field's x-epack-kind is not date", where, show(goal)))
+		case dated && !dateGoal(goal):
+			report("%s", dateGoalProblem(goal))
+		case !dated && dateGoal(goal):
+			report("x-epack-goal %s is for a date, and the field's x-epack-kind is not date", show(goal))
 		}
 	}
 	return out
+}
+
+// textOf returns raw when it is a string, and "" for any other value.
+func textOf(raw any) string {
+	s, _ := raw.(string)
+	return s
+}
+
+func httpsURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Host != ""
+}
+
+// dateGoal reports whether goal is one a date can have.
+func dateGoal(goal any) bool {
+	return goal == "later" || goal == "earlier"
+}
+
+func dateGoalProblem(goal any) string {
+	return fmt.Sprintf("x-epack-goal %s on a date, want later or earlier", show(goal))
 }
 
 // MeasuredProblem reports what a measured value's schema lacks or gets

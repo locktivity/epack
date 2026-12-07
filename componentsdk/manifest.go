@@ -111,45 +111,57 @@ func NewManifest(spec CollectorSpec) (CollectorManifest, error) {
 	if len(spec.Levels) > 0 {
 		if _, err := ParseLevels(spec.Levels); err != nil {
 			problems = append(problems, err.Error())
-		} else {
-			m.Levels = compactJSON(spec.Levels)
 		}
+		m.Levels = compactJSON(spec.Levels)
 	}
 	if len(spec.ConfigSchema) > 0 {
 		if !json.Valid(spec.ConfigSchema) {
 			problems = append(problems, "the config schema is not JSON")
-		} else {
-			m.Settings = compactJSON(spec.ConfigSchema)
 		}
+		m.Settings = compactJSON(spec.ConfigSchema)
 	}
-	schemas := spec.ArtifactSchemas()
-	for _, id := range m.Writes {
-		if _, ok := schemas[id]; !ok {
-			if raw := NormalizedSchemaJSON(id); raw != nil {
-				schemas[id] = raw
-			}
-		}
-	}
+	schemas := manifestSchemas(spec)
 	for _, key := range sortedKeys(schemas) {
 		raw := bytes.TrimSpace(schemas[key])
-		if _, err := outputcheck.Compile(raw); err != nil {
-			problems = append(problems, fmt.Sprintf("%s: %v", key, err))
-			continue
-		}
-		var root any
-		if err := json.Unmarshal(raw, &root); err != nil {
-			problems = append(problems, fmt.Sprintf("%s: %v", key, err))
-			continue
-		}
-		for _, p := range outputcheck.ReferenceProblems(root) {
-			problems = append(problems, key+" "+p)
-		}
+		problems = append(problems, schemaProblems(key, raw)...)
 		m.Schemas[key] = compactJSON(raw)
 	}
 	if len(problems) > 0 {
 		return CollectorManifest{}, errors.New(strings.Join(problems, "\n"))
 	}
 	return m, nil
+}
+
+// manifestSchemas returns the spec's artifact schemas, plus the SDK's schema
+// for each normalized type in Writes that the spec has no schema for.
+func manifestSchemas(spec CollectorSpec) map[string][]byte {
+	schemas := spec.ArtifactSchemas()
+	for _, id := range spec.Writes {
+		if _, ok := schemas[id]; ok {
+			continue
+		}
+		if raw := NormalizedSchemaJSON(id); raw != nil {
+			schemas[id] = raw
+		}
+	}
+	return schemas
+}
+
+// schemaProblems returns the reasons a schema cannot go in a manifest. The
+// schema must compile, and its x-epack keywords must have allowed values.
+func schemaProblems(key string, raw []byte) []string {
+	if _, err := outputcheck.Compile(raw); err != nil {
+		return []string{fmt.Sprintf("%s: %v", key, err)}
+	}
+	var root any
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return []string{fmt.Sprintf("%s: %v", key, err)}
+	}
+	var problems []string
+	for _, p := range outputcheck.ReferenceProblems(root) {
+		problems = append(problems, key+" "+p)
+	}
+	return problems
 }
 
 func compactJSON(raw []byte) json.RawMessage {
@@ -172,13 +184,11 @@ type ManifestField struct {
 // about each. A field marked for a level above level is left out; level ""
 // keeps every field.
 func (m CollectorManifest) Fields(level Level) ([]ManifestField, error) {
-	limit := 2
-	if level != "" {
-		r, known := level.Rank()
-		if !known {
-			return nil, fmt.Errorf("%q is not a level", level)
-		}
-		limit = r
+	if level == "" {
+		level = LevelInternal
+	}
+	if _, known := level.Rank(); !known {
+		return nil, fmt.Errorf("%q is not a level", level)
 	}
 	var out []ManifestField
 	for _, key := range sortedKeys(m.Schemas) {
@@ -187,7 +197,7 @@ func (m CollectorManifest) Fields(level Level) ([]ManifestField, error) {
 			return nil, fmt.Errorf("%s: %w", key, err)
 		}
 		for _, f := range outputcheck.References(s) {
-			if r, _ := Level(f.Level).Rank(); r <= limit {
+			if level.AtLeast(Level(f.Level)) {
 				out = append(out, ManifestField{Artifact: key, FieldReference: f})
 			}
 		}

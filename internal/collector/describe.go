@@ -29,24 +29,11 @@ func (r *Runner) Describe(ctx context.Context, cfg *config.JobConfig, name strin
 	if err != nil {
 		return nil, err
 	}
-	binaryPath, err := r.resolveBinaryPath(name, cc, lf)
+	execPath, cleanup, err := r.verifiedExecPath(name, cc, lf, platform.Key(runtime.GOOS, runtime.GOARCH), opts)
 	if err != nil {
 		return nil, err
 	}
-	dinfo := r.getExpectedDigest(name, lf, platform.Key(runtime.GOOS, runtime.GOARCH), opts)
-	if err := validateCollectorDigestPolicy(name, dinfo, opts); err != nil {
-		return nil, err
-	}
-	if err := r.checkInsecureMarker(name, binaryPath, opts); err != nil {
-		return nil, err
-	}
-	execPath, cleanup, err := resolveCollectorExecPath(name, binaryPath, cc, dinfo, opts)
-	if err != nil {
-		return nil, err
-	}
-	if cleanup != nil {
-		defer cleanup()
-	}
+	defer cleanup()
 	result := collectorexec.Run(ctx, collectorexec.Invocation{
 		ExecPath: execPath,
 		Args:     []string{"--describe"},
