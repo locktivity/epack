@@ -142,3 +142,33 @@ func newKey(t *testing.T) *ecdsa.PrivateKey {
 	}
 	return key
 }
+
+// verify --require-attestation on an unsigned pack used to print
+// "(RequireAttestation specified)", the name of a Go field.
+func TestPackNamesTheFlagWhenAnUnsignedPackMustBeSigned(t *testing.T) {
+	b := builder.New("test/unsigned")
+	if err := b.AddBytes("artifacts/a.json", []byte(`{"a":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "unsigned.epack")
+	if err := b.Build(path); err != nil {
+		t.Fatal(err)
+	}
+	p, err := pack.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+
+	result, err := Pack(context.Background(), p, PackOpts{RequireAttestation: true, InsecureSkipIdentityCheck: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.AttestationErrors) != 1 {
+		t.Fatalf("attestation errors = %q, want one", result.AttestationErrors)
+	}
+	msg := result.AttestationErrors[0]
+	if !strings.Contains(msg, "--require-attestation") || strings.Contains(msg, "RequireAttestation") {
+		t.Errorf("attestation error = %q, want it to name --require-attestation", msg)
+	}
+}

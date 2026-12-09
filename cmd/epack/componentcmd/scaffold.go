@@ -42,6 +42,7 @@ const (
 !.epack/hooks/
 !.epack/hooks/**
 packs/*.epack
+packs/*.runs/
 !packs/.gitkeep`
 )
 
@@ -239,18 +240,9 @@ func Scaffold(opts ScaffoldOptions) (*ScaffoldResult, error) {
 	}
 	result.FilesCreated = append(result.FilesCreated, filepath.Join(packsDir, gitkeepFile))
 
-	// Create README.md (only for 'new', not 'init')
-	readmePath := filepath.Join(absDir, readmeFile)
-	if _, err := os.Stat(readmePath); os.IsNotExist(err) {
-		if err := scaffoldReadme(absDir, projectName); err != nil {
-			return nil, err
-		}
-		result.FilesCreated = append(result.FilesCreated, readmeFile)
-	}
-
 	// Copy sample.epack (unless --skip-sample or already exists)
+	samplePath := filepath.Join(absDir, samplePackFile)
 	if !opts.SkipSample {
-		samplePath := filepath.Join(absDir, samplePackFile)
 		if _, err := os.Stat(samplePath); os.IsNotExist(err) {
 			if err := scaffoldSamplePack(absDir); err != nil {
 				// Non-fatal - sample pack might not be embedded yet
@@ -259,6 +251,17 @@ func Scaffold(opts ScaffoldOptions) (*ScaffoldResult, error) {
 				result.FilesCreated = append(result.FilesCreated, samplePackFile)
 			}
 		}
+	}
+
+	// Create README.md when the directory has none. It mentions sample.epack
+	// only when the sample is there.
+	readmePath := filepath.Join(absDir, readmeFile)
+	if _, err := os.Stat(readmePath); os.IsNotExist(err) {
+		_, sampleErr := os.Stat(samplePath)
+		if err := scaffoldReadme(absDir, projectName, sampleErr == nil); err != nil {
+			return nil, err
+		}
+		result.FilesCreated = append(result.FilesCreated, readmeFile)
 	}
 
 	// Run git init if appropriate
@@ -292,7 +295,8 @@ func scaffoldConfig(dir, stream string, force bool) error {
 // generateConfigYAML creates the epack.yaml content with the given stream.
 func generateConfigYAML(stream string) string {
 	return fmt.Sprintf(`# Evidence Pack Configuration
-# Documentation: https://docs.epack.dev
+# Documentation: https://epack.dev/reference/config.html
+# Collectors and tools, each with its epack.yaml block: https://registry.epack.dev
 
 # Stream identifies this evidence collection
 # Change to your org/environment (e.g., acme/prod)
@@ -307,23 +311,26 @@ output: packs/
 #   - darwin/arm64
 
 collectors:
-  # Dependency vulnerability scanning (no secrets required)
-  # Scans package-lock.json, go.sum, Cargo.lock, etc.
-  # deps:
-  #   source: locktivity/epack-collector-deps@v1
+  # TLS certificate and protocol posture for public endpoints (no secrets required)
+  # tls:
+  #   source: locktivity/epack-collector-tls@^0.3
+  #   config:
+  #     endpoints:
+  #       - example.com
 
   # GitHub organization security posture
   # Requires: export GITHUB_TOKEN=<token>
   # github:
-  #   source: locktivity/epack-collector-github@v1
+  #   source: locktivity/epack-collector-github@^0.4
   #   config:
   #     organization: your-org
-  #     github_token: ${GITHUB_TOKEN}
+  #   secrets:
+  #     - GITHUB_TOKEN
 
-# Tools for analyzing evidence packs
+# Tools that run on evidence packs
 # tools:
-#   ai:
-#     source: locktivity/epack-tool-ai@v1
+#   validate:
+#     source: locktivity/epack-tool-validate@^0.2
 `, stream)
 }
 
@@ -369,32 +376,23 @@ func updateManagedBlock(content, startMarker, endMarker, blockContent string) st
 	return content + managedBlock + "\n"
 }
 
-// scaffoldReadme creates a README.md file.
-func scaffoldReadme(dir, projectName string) error {
-	content := fmt.Sprintf(`# %s
+// scaffoldReadme creates a README.md file. withSample says whether
+// sample.epack is in dir, so the README only points at a file that exists.
+func scaffoldReadme(dir, projectName string, withSample bool) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\nEvidence pack pipeline created with [epack](https://epack.dev).\n\n## Quick Start\n\n", projectName)
+	if withSample {
+		b.WriteString("    # Explore the sample pack\n    epack verify sample.epack\n    epack inspect sample.epack\n\n")
+	}
+	b.WriteString("    # Configure collectors (edit epack.yaml), then:\n    epack collect\n\n")
+	b.WriteString("    # Sign the pack\n    epack sign packs/*.epack\n\n")
+	b.WriteString("## Structure\n\n- `epack.yaml` - Pipeline configuration\n")
+	if withSample {
+		b.WriteString("- `sample.epack` - Example pack to explore\n")
+	}
+	b.WriteString("- `packs/` - Output directory for generated packs\n")
 
-Evidence pack pipeline created with [epack](https://epack.dev).
-
-## Quick Start
-
-    # Explore the sample pack
-    epack verify sample.epack
-    epack inspect sample.epack
-
-    # Configure collectors (edit epack.yaml), then:
-    epack collect
-
-    # Sign the pack
-    epack sign packs/*.epack
-
-## Structure
-
-- `+"`epack.yaml`"+` - Pipeline configuration
-- `+"`sample.epack`"+` - Example pack to explore
-- `+"`packs/`"+` - Output directory for generated packs
-`, projectName)
-
-	return safefile.WriteFile(dir, readmeFile, []byte(content))
+	return safefile.WriteFile(dir, readmeFile, []byte(b.String()))
 }
 
 // scaffoldSamplePack copies the embedded sample.epack to the target directory.

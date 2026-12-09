@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/locktivity/epack/internal/cli/output"
@@ -206,4 +207,30 @@ func createTestPackForExtract(t *testing.T, stream string, artifacts map[string]
 	}
 
 	return packPath
+}
+
+// epack extract with nothing selected used to fail with "specify artifact
+// paths, All=true, or Filter pattern", naming Go fields instead of the flags.
+func TestExtract_NoSelectionNamesTheFlags(t *testing.T) {
+	packPath := createTestPackForExtract(t, "test/extract", map[string][]byte{
+		"artifacts/config.json": []byte(`{"key": "value"}`),
+	})
+	out = output.New(&bytes.Buffer{}, &bytes.Buffer{}, output.Options{NoColor: true})
+	extractOutput = t.TempDir()
+	extractAll = false
+	extractFilter = ""
+	extractForce = false
+
+	for _, dryRun := range []bool{false, true} {
+		extractDryRun = dryRun
+		err := runExtract(nil, []string{packPath})
+		if err == nil {
+			t.Fatalf("dry-run=%v: runExtract() succeeded with nothing selected", dryRun)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, "--all") || !strings.Contains(msg, "--filter") || strings.Contains(msg, "All=true") {
+			t.Errorf("dry-run=%v: error = %q, want it to name --all and --filter", dryRun, msg)
+		}
+	}
+	extractDryRun = false
 }

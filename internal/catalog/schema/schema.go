@@ -126,18 +126,26 @@ func (c *Catalog) AllComponents() []CatalogComponent {
 // ComponentsByKind returns components of a specific kind.
 // Returns a defensive copy to prevent callers from modifying internal state.
 func (c *Catalog) ComponentsByKind(kind componenttypes.ComponentKind) []CatalogComponent {
+	var components []CatalogComponent
 	switch kind {
 	case componenttypes.KindCollector:
-		return slices.Clone(c.Collectors)
+		components = slices.Clone(c.Collectors)
 	case componenttypes.KindTool:
-		return slices.Clone(c.Tools)
+		components = slices.Clone(c.Tools)
 	case componenttypes.KindRemote:
-		return slices.Clone(c.Remotes)
+		components = slices.Clone(c.Remotes)
 	case componenttypes.KindUtility:
-		return slices.Clone(c.Utilities)
+		components = slices.Clone(c.Utilities)
 	default:
 		return nil
 	}
+	// The registry's catalog leaves kind out of entries in its kind arrays.
+	for i := range components {
+		if components[i].Kind == "" {
+			components[i].Kind = kind
+		}
+	}
+	return components
 }
 
 // Validate checks catalog structure and sanitizes fields.

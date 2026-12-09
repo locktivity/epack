@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### BUG FIXES
+
+- `epack collector run` records each collector's version, commit and binary
+  digest under `sources`, as `epack collect` does. It used to build a pack
+  with no sources
+- A build without link-time version flags, such as
+  `go install github.com/locktivity/epack/cmd/epack@v0.14.0`, reports the
+  module version and commit Go records instead of `dev`
+- `epack init` and `epack new` write a starter epack.yaml whose links
+  resolve and whose commented collectors and tools are in the registry with
+  ranges that resolve, with the GitHub token under `secrets`. The README
+  mentions `sample.epack` only when it's there, the `.gitignore` block
+  covers tool runs in `packs/*.runs/`, and the next steps print under one
+  heading
+- `epack catalog search --kind <kind> --json` fills in each result's
+  `kind`
+- `epack extract` with no artifacts selected names `--all` and `--filter`,
+  and `epack verify --require-attestation` on an unsigned pack names the
+  flag, where both used to name Go struct fields
+
 ## [0.14.0] - 2026-12-07
 
 ### NEW FEATURES

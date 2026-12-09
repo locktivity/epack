@@ -170,7 +170,6 @@ func printNewSuccess(out *output.Writer, projectName string, result *ScaffoldRes
 		out.Print("\n")
 	}
 
-	out.Print("%s\n", p.Bold("When ready:"))
 	out.Print("  vim %s                  %s\n", configFileName, p.Dim("# Configure your collectors"))
 	out.Print("  epack collect                   %s\n", p.Dim("# Run collection"))
 	out.Print("  epack sign %s/*.epack        %s\n", packsDir, p.Dim("# Sign the output"))

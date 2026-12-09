@@ -745,6 +745,7 @@ func RunAndBuild(ctx context.Context, cfg *config.JobConfig, opts RunAndBuildOpt
 
 	lockfilePath := filepath.Join(opts.WorkDir, lockfile.FileName)
 	lf, _ := lockfile.Load(lockfilePath)
+	addCollectorSources(b, runResult.Results, lf)
 
 	// Seal configured control mappings into the pack
 	if err := addMappingArtifacts(b, cfg, lf, opts.WorkDir, collectedAt, opts.Stderr); err != nil {

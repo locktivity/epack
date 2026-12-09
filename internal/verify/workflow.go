@@ -159,7 +159,7 @@ func Pack(ctx context.Context, p *pack.Pack, opts PackOpts) (*PackResult, error)
 		if len(attestations) == 0 {
 			if opts.RequireAttestation {
 				result.AttestationErrors = append(result.AttestationErrors,
-					"no attestations found (RequireAttestation specified)")
+					"no attestations found, and --require-attestation needs at least one")
 			}
 		} else {
 			details, errs := verifyAttestationsWorkflow(ctx, p, &manifest, attestations, opts)
