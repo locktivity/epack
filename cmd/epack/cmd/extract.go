@@ -76,6 +76,10 @@ func runExtract(cmd *cobra.Command, args []string) error {
 	requestedPaths := args[1:]
 	out := outputWriter()
 
+	if err := checkExtractSelection(packPath, requestedPaths); err != nil {
+		return err
+	}
+
 	// Open the pack
 	p, err := pack.Open(packPath)
 	if err != nil {
@@ -125,6 +129,20 @@ func runExtract(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
+}
+
+// checkExtractSelection fails a run that names no artifacts and sets neither
+// --all nor --filter, saying which flags select them.
+func checkExtractSelection(packPath string, requestedPaths []string) error {
+	if len(requestedPaths) > 0 || extractAll || extractFilter != "" {
+		return nil
+	}
+	return exitError(`no artifacts selected. Name the artifact paths to extract, or use --all or --filter.
+
+Examples:
+  epack extract %[1]s --all
+  epack extract %[1]s --filter "*.json"
+  epack list artifacts %[1]s   # See the artifact paths`, packPath)
 }
 
 func runExtractDryRun(p *pack.Pack, requestedPaths []string, out *output.Writer) error {
