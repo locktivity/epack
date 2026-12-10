@@ -9,6 +9,7 @@
 //   - JWT/OIDC tokens
 //   - CI provider tokens (GitHub ghs_/gho_/ghp_, GitLab glpat-/glcbt-, etc.)
 //   - API keys and secrets in key=value patterns
+//   - Passwords in a URL's userinfo, such as postgres://app:[REDACTED]@db
 //   - Long base64 strings (likely encoded credentials), unless they read as
 //     words, such as an API error code or path
 //
@@ -35,6 +36,7 @@ package redact
 import (
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -77,8 +79,16 @@ var (
 	// Long base64 strings (40+ chars) - likely encoded secrets, but exclude hex digests
 	base64SecretPattern = regexp.MustCompile(`[A-Za-z0-9+/]{40,}={0,2}`)
 
+	// Names a path can hold between slashes; see pathName.
+	lowerNamePattern = regexp.MustCompile(`^[0-9a-z]*[g-z][0-9a-z]*$`)
+	camelNamePattern = regexp.MustCompile(`^[A-Z]?[a-z]+(?:[A-Z][a-z]+)*[0-9]*$`)
+
 	// URL pattern to find URLs in text for query parameter redaction
 	urlPattern = regexp.MustCompile(`https?://[^\s<>"']+`)
+
+	// A URL's scheme and authority, which ends where its path, query, or
+	// fragment starts. Any scheme counts, such as postgres:// or redis://.
+	authorityPattern = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s/?#"<>]*`)
 
 	// Sensitive query parameter names (case-insensitive matching done in code)
 	sensitiveQueryParams = []string{
@@ -125,8 +135,10 @@ func Value(v string) string {
 //   - CI provider tokens (GitHub ghs_/gho_/ghp_, GitLab glpat-/glcbt-, etc.)
 //   - API keys and secrets in key=value patterns
 //   - Long base64 strings (40+ chars, likely encoded secrets), unless they
-//     read as words
+//     read as words or, outside a URL, as a file path
 //   - Sensitive URL query parameters (token, api_key, secret, etc.)
+//   - The password in any URL's userinfo, whatever its length or scheme,
+//     keeping the user name, as in https://user:[REDACTED]@host
 //
 // SECURITY: Input is truncated to maxInputLength before scanning to prevent
 // DoS via regex processing on very large inputs. Truncated content is replaced
@@ -159,13 +171,28 @@ func truncateForRedaction(s string) (string, bool) {
 
 func applySensitiveRedactions(s string) string {
 	s = applyTokenRedactions(s)
-	return base64SecretPattern.ReplaceAllStringFunc(s, redactBase64SecretMatch)
+	urls := urlPattern.FindAllStringIndex(s, -1)
+	var b strings.Builder
+	last, u := 0, 0
+	for _, m := range base64SecretPattern.FindAllStringIndex(s, -1) {
+		for u < len(urls) && urls[u][1] <= m[0] {
+			u++
+		}
+		inURL := u < len(urls) && urls[u][0] < m[1]
+		out, _ := splitLongRun(s[m[0]:m[1]], inURL)
+		b.WriteString(s[last:m[0]])
+		b.WriteString(out)
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // applyTokenRedactions applies every rule but the one for long base64-like
 // runs, which runs last.
 func applyTokenRedactions(s string) string {
 	s = redactURLQueryParams(s)
+	s = redactURLPasswords(s)
 	s = ciTokenPattern.ReplaceAllString(s, Placeholder)
 	s = jwtPattern.ReplaceAllString(s, Placeholder)
 	s = bearerPattern.ReplaceAllString(s, "${1}"+Placeholder)
@@ -188,18 +215,11 @@ func redactAPIKeyMatch(match string) string {
 	return keyword + sep + open + Placeholder + closing
 }
 
-// redactBase64SecretMatch redacts a long base64 run, except for 64-character
-// hex digests and runs that read as words. A digest stays readable even
-// inside a path or URL such as "blobs/<digest>/data", and the text around it
-// is judged on its own.
-func redactBase64SecretMatch(match string) string {
-	out, _ := splitLongRun(match)
-	return out
-}
-
 // splitLongRun returns match with each long run that does not read as words
-// replaced by Placeholder, and the runs it replaced.
-func splitLongRun(match string) (string, []string) {
+// replaced by Placeholder, and the runs it replaced. A 64-character hex digest
+// stays readable even inside a path or URL such as "blobs/<digest>/data", and
+// the text around it is judged on its own.
+func splitLongRun(match string, inURL bool) (string, []string) {
 	segments := strings.Split(match, "/")
 	var out, run, hidden []string
 	flush := func() {
@@ -207,7 +227,7 @@ func splitLongRun(match string) (string, []string) {
 			return
 		}
 		text := strings.Join(run, "/")
-		if len(text) >= 40 && !wordShaped(text) {
+		if len(text) >= 40 && !wordShaped(text, inURL) {
 			hidden = append(hidden, text)
 			text = Placeholder
 		}
@@ -231,9 +251,67 @@ func splitLongRun(match string) (string, []string) {
 // slashes must be digits only, at most five characters, or letters that read
 // as camel-case words. A random secret almost always has a digit, and a run
 // of 40 random letters passes the word test about once in 100,000 tries.
-func wordShaped(run string) bool {
-	for _, seg := range strings.Split(run, "/") {
-		if len(seg) > 5 && !isDigits(seg) && !readsAsWords(seg) {
+//
+// Outside a URL, whose path can hold a secret as a webhook URL does, a piece
+// may also be words then digits, such as a Go test's temp folder, and a piece
+// shorter than 40 characters may be a name: see pathName. A piece of 40 or
+// more is judged as it would be on its own, so a secret placed between
+// slashes stays hidden, and a base64 secret split by its own slashes keeps
+// mixed-case pieces that fail these tests. A run with a short piece cut from
+// base64, such as "zVgPP", gets none of this.
+func wordShaped(run string, inURL bool) bool {
+	segs := strings.Split(run, "/")
+	path := !inURL && !slices.ContainsFunc(segs, base64Fragment)
+	for _, seg := range segs {
+		if len(seg) <= 5 || isDigits(seg) || readsAsWords(seg) {
+			continue
+		}
+		if path && (wordsThenDigits(seg) || (len(seg) < 40 && pathName(seg))) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// base64Fragment reports whether a piece of at most five characters holds a
+// "+" or mixes cases other than as camel-case words. About three in four
+// random pieces of five do, and path pieces such as "T", "Users" or "v1"
+// don't.
+func base64Fragment(seg string) bool {
+	if len(seg) > 5 {
+		return false
+	}
+	if strings.Contains(seg, "+") {
+		return true
+	}
+	return strings.ToLower(seg) != seg && strings.ToUpper(seg) != seg && !camelNamePattern.MatchString(seg)
+}
+
+// wordsThenDigits reports whether s is letters that read as words followed by
+// digits, such as "TestToolCommandReportsMissingConfig2837461923".
+func wordsThenDigits(s string) bool {
+	letters := strings.TrimRight(s, "0123456789")
+	return letters != "" && letters != s && readsAsWords(letters)
+}
+
+// pathName reports whether s reads as a file or folder name: lowercase
+// letters and digits with a letter past "f", as in "final3" or the random
+// "71vvltrn62z8qg55xjj297f80000gn" of a macOS temp folder, or camel-case
+// words with a vowel each and then any digits, as in "AppData" or
+// "TestRun2837461923". Hex such as a 32-character token is not a name. A
+// random base64 piece of 10 characters passes about once in 150 tries, but
+// a 40-character base64 secret holding a slash has every piece pass less
+// than once in 25 million.
+func pathName(s string) bool {
+	if strings.ToLower(s) == s {
+		return lowerNamePattern.MatchString(s)
+	}
+	if !camelNamePattern.MatchString(s) {
+		return false
+	}
+	for _, w := range splitWords(strings.TrimRight(s, "0123456789")) {
+		if !strings.ContainsFunc(w, func(r rune) bool { return isVowel(byte(r) | 0x20) }) {
 			return false
 		}
 	}
@@ -309,7 +387,7 @@ func LongRunsHidden(s string) []string {
 	s = urlPattern.ReplaceAllString(applyTokenRedactions(s), " ")
 	var hidden []string
 	for _, match := range base64SecretPattern.FindAllString(s, -1) {
-		_, h := splitLongRun(match)
+		_, h := splitLongRun(match, false)
 		hidden = append(hidden, h...)
 	}
 	return hidden
@@ -389,6 +467,27 @@ func redactURLQueryParams(s string) string {
 		// We manually build the query string to avoid URL-encoding [REDACTED]
 		u.RawQuery = encodeQueryWithPlaceholder(query)
 		return u.String()
+	})
+}
+
+// redactURLPasswords hides the password in each URL's userinfo, even an
+// empty one, and keeps the user name, as url.URL.Redacted does, so
+// "git@github.com" stays readable. The userinfo runs to the last "@" before
+// the path, query, or fragment, so a raw "@" in a password is hidden with it
+// and an "@" after the host is left alone. It runs after
+// redactURLQueryParams, whose url.Parse rejects a placeholder in userinfo.
+func redactURLPasswords(s string) string {
+	return authorityPattern.ReplaceAllStringFunc(s, func(authority string) string {
+		at := strings.LastIndex(authority, "@")
+		if at < 0 {
+			return authority
+		}
+		start := strings.Index(authority, "://") + len("://")
+		user, _, hasPassword := strings.Cut(authority[start:at], ":")
+		if !hasPassword {
+			return authority
+		}
+		return authority[:start] + user + ":" + Placeholder + authority[at:]
 	})
 }
 
