@@ -705,72 +705,13 @@ func TestSyncerFrozenVerifiesInstalled(t *testing.T) {
 	}
 }
 
-func TestSyncerClearsInsecureMarker(t *testing.T) {
-	// Use syncTestDirInCwd because LockFile.Save() requires paths under cwd
-	tmpDir := syncTestDirInCwd(t)
-	platformKey := platform.Key(runtime.GOOS, runtime.GOARCH)
-
-	syncer := sync.NewSyncer(tmpDir)
-
-	// Create an installed binary with insecure marker
-	goos, goarch := platform.Split(platformKey)
-	installDir := filepath.Join(tmpDir, ".epack", "collectors", "github", "v1.0.0", goos+"-"+goarch)
-	if err := os.MkdirAll(installDir, 0755); err != nil {
-		t.Fatalf("creating install dir: %v", err)
-	}
-	binaryPath := filepath.Join(installDir, "github")
-	binaryContent := []byte("fake binary content")
-	if err := os.WriteFile(binaryPath, binaryContent, 0755); err != nil {
-		t.Fatalf("creating binary: %v", err)
-	}
-
-	// Create insecure marker (simulating previous --insecure-skip-verify)
-	markerPath := filepath.Join(installDir, ".insecure-install")
-	if err := os.WriteFile(markerPath, []byte("insecure"), 0644); err != nil {
-		t.Fatalf("creating marker: %v", err)
-	}
-
-	// Compute correct digest
-	digest, _ := sync.ComputeDigest(binaryPath)
-
-	// Create lockfile with matching digest
-	lf := lockfile.New()
-	lf.Collectors["github"] = lockfile.LockedCollector{
-		Source:  "github.com/owner/repo",
-		Version: "v1.0.0",
-		Platforms: map[string]componenttypes.LockedPlatform{
-			platformKey: {Digest: digest},
-		},
-	}
-	if err := lf.Save(syncer.LockfilePath); err != nil {
-		t.Fatalf("saving lockfile: %v", err)
-	}
-
-	cfg := &config.JobConfig{
-		Collectors: map[string]config.CollectorConfig{
-			"github": {Source: "owner/repo@v1.0.0"},
-		},
-	}
-
-	// Run sync WITHOUT --insecure-skip-verify
-	_, err := syncer.Sync(context.Background(), cfg, sync.SyncOpts{})
-	if err != nil {
-		t.Fatalf("Sync() error: %v", err)
-	}
-
-	// Marker should be removed
-	if _, err := os.Stat(markerPath); !os.IsNotExist(err) {
-		t.Error("expected .insecure-install marker to be removed after secure sync")
-	}
-}
-
 func TestErrorTypes(t *testing.T) {
 	// Test unified error type formatting
 	err := &errors.Error{
 		Code:    errors.LockfileInvalid,
 		Exit:    exitcode.LockInvalid,
 		Message: "lockfile missing",
-		Hint:    "Run 'epack collector lock'",
+		Hint:    "Run 'epack lock'",
 	}
 	s := err.Error()
 	if s == "" {

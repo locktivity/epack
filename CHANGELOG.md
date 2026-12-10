@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### UPGRADE NOTES
+
+- A collector, tool or remote adapter installed with
+  `epack sync --insecure-skip-verify` keeps its insecure-install marker
+  until a later sync downloads it again and its Sigstore check passes.
+  `epack sync --frozen` and `epack collect --frozen` refuse it until then.
+  A plain `epack sync`, `epack collect` or `epack run` downloads it again,
+  which needs network access and a signed release
+
+### BUG FIXES
+
+- `epack sync` keeps the insecure-install marker when the installed binary
+  matches the lockfile digest. The insecure install had already checked
+  that digest, so clearing the marker there let `epack collect --frozen`
+  run a collector installed with `--insecure-skip-verify`
+- Collector, tool, utility and remote adapter runs remove the verified copy
+  of the binary they ran. Each run, and each failed digest check, used to
+  leave an `epack-exec-*` folder holding the copy in the temp folder
+
 ## [0.14.1] - 2026-12-09
 
 ### BUG FIXES
