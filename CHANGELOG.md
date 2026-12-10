@@ -102,6 +102,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its length or scheme, as in `postgres://app:[REDACTED]@db`, and keep the
   user name readable. A password under 40 characters used to stay visible,
   and so did every password in a URL that wasn't http or https
+- epack and the projects `epack sdk new` scaffolds are built with Go 1.27.5,
+  and epack uses golang.org/x/net v0.64.0. Both fix GO-2026-7052 in HTTP/2.
+  x/net brings golang.org/x/crypto v0.60.0 with it
 - `epack diff` checks both packs against their manifests first and fails,
   naming the pack, when one doesn't match. It used to call a tampered pack
   identical to the original, and `diff --artifact` printed an empty body for
