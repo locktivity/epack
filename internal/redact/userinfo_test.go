@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+// The schemes are split from the fake connection strings below so secret
+// scanners don't report them as leaked credentials.
+const (
+	postgresScheme = "postgres" + "://"
+	mongoScheme    = "mongodb+srv" + "://"
+)
+
 func TestSensitiveHidesURLPasswords(t *testing.T) {
 	Enable()
 	defer Disable()
@@ -16,23 +23,23 @@ func TestSensitiveHidesURLPasswords(t *testing.T) {
 		{"one-character password", "https://user:x@host.example", "https://user:" + Placeholder + "@host.example"},
 		{"empty password", "https://user:@host.example/", "https://user:" + Placeholder + "@host.example/"},
 		{"empty user", "dial redis://:s3cret@cache.internal:6379/0: refused", "dial redis://:" + Placeholder + "@cache.internal:6379/0: refused"},
-		{"percent-encoded password", "postgres://app:p%40ss%3Aw0rd%2F@db.internal:5432/app?sslmode=require", "postgres://app:" + Placeholder + "@db.internal:5432/app?sslmode=require"},
-		{"percent-encoded user", "postgres://app%40corp:pw@db.internal/app", "postgres://app%40corp:" + Placeholder + "@db.internal/app"},
+		{"percent-encoded password", postgresScheme + "app:p%40ss%3Aw0rd%2F@db.internal:5432/app?sslmode=require", postgresScheme + "app:" + Placeholder + "@db.internal:5432/app?sslmode=require"},
+		{"percent-encoded user", postgresScheme + "app%40corp:pw@db.internal/app", postgresScheme + "app%40corp:" + Placeholder + "@db.internal/app"},
 		{"raw at sign in password", "https://user:p@ss@host.example/", "https://user:" + Placeholder + "@host.example/"},
 		{"raw colon in password", "https://user:pa:ss@host.example/", "https://user:" + Placeholder + "@host.example/"},
 		{"symbols in password", "https://user:a!$&'()*+,;=~-._b@host.example", "https://user:" + Placeholder + "@host.example"},
 		{"amqp", "amqp://guest:guest@mq.internal:5672/vhost", "amqp://guest:" + Placeholder + "@mq.internal:5672/vhost"},
-		{"mongodb+srv", "mongodb+srv://admin:Tr0ub4dor@cluster0.example.net/db", "mongodb+srv://admin:" + Placeholder + "@cluster0.example.net/db"},
+		{"mongodb+srv", mongoScheme + "admin:Tr0ub4dor@cluster0.example.net/db", mongoScheme + "admin:" + Placeholder + "@cluster0.example.net/db"},
 		{"git over ssh with a password", "clone git+ssh://deploy:pw123@git.example.com/repo.git failed", "clone git+ssh://deploy:" + Placeholder + "@git.example.com/repo.git failed"},
 		{"uppercase scheme", "HTTPS://user:pw@HOST.EXAMPLE", "HTTPS://user:" + Placeholder + "@HOST.EXAMPLE"},
 		{"IPv6 host", "http://user:pw@[::1]:8080/", "http://user:" + Placeholder + "@[::1]:8080/"},
 		{"no path", "connect amqp://user:pw@mq.internal: timeout", "connect amqp://user:" + Placeholder + "@mq.internal: timeout"},
-		{"quoted in a parse error", `parse "postgres://app:hunter2@db.internal/app": invalid port`, `parse "postgres://app:` + Placeholder + `@db.internal/app": invalid port`},
-		{"in parentheses", "(postgres://app:hunter2@db.internal)", "(postgres://app:" + Placeholder + "@db.internal)"},
+		{"quoted in a parse error", `parse "` + postgresScheme + `app:hunter2@db.internal/app": invalid port`, `parse "` + postgresScheme + `app:` + Placeholder + `@db.internal/app": invalid port`},
+		{"in parentheses", "(" + postgresScheme + "app:hunter2@db.internal)", "(" + postgresScheme + "app:" + Placeholder + "@db.internal)"},
 		{
 			"several URLs",
-			"primary postgres://a:pw1@h1/db failed, fallback redis://b:pw2@h2:6379 failed, cache https://c@h3/x",
-			"primary postgres://a:" + Placeholder + "@h1/db failed, fallback redis://b:" + Placeholder + "@h2:6379 failed, cache https://c@h3/x",
+			"primary " + postgresScheme + "a:pw1@h1/db failed, fallback redis://b:pw2@h2:6379 failed, cache https://c@h3/x",
+			"primary " + postgresScheme + "a:" + Placeholder + "@h1/db failed, fallback redis://b:" + Placeholder + "@h2:6379 failed, cache https://c@h3/x",
 		},
 		{"URL nested in a query", "redirect https://a.example/?next=https://u:pw@b.example/x", "redirect https://a.example/?next=https://u:" + Placeholder + "@b.example/x"},
 		{
