@@ -608,7 +608,7 @@ func TestGenerateGoMod_PinsOnlyAReleaseVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pinned != "module github.com/acme/epack-tool-demo\n\ngo 1.27.0\n\ntoolchain go1.27.4\n\nrequire github.com/locktivity/epack v0.5.3\n" {
+	if pinned != "module github.com/acme/epack-tool-demo\n\ngo 1.27.0\n\ntoolchain go1.27.5\n\nrequire github.com/locktivity/epack v0.5.3\n" {
 		t.Errorf("go.mod = %q", pinned)
 	}
 	data.EpackVersion = ""
@@ -616,7 +616,7 @@ func TestGenerateGoMod_PinsOnlyAReleaseVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if unpinned != "module github.com/acme/epack-tool-demo\n\ngo 1.27.0\n\ntoolchain go1.27.4\n" {
+	if unpinned != "module github.com/acme/epack-tool-demo\n\ngo 1.27.0\n\ntoolchain go1.27.5\n" {
 		t.Errorf("go.mod = %q", unpinned)
 	}
 }
