@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"path"
 	"path/filepath"
 
@@ -36,6 +37,10 @@ var extractCmd = &cobra.Command{
 By default, artifacts are extracted to the current directory, preserving
 the artifacts/ subdirectory structure. Use --output to specify a different
 destination.
+
+--filter keeps only the artifacts whose path or file name matches the
+pattern. It narrows --all or the named paths, and selects from every
+artifact when used alone.
 
 Examples:
   # Extract specific artifacts
@@ -79,6 +84,9 @@ func runExtract(cmd *cobra.Command, args []string) error {
 	if err := checkExtractSelection(packPath, requestedPaths); err != nil {
 		return err
 	}
+	if _, err := path.Match(extractFilter, ""); err != nil {
+		return exitError("invalid --filter pattern %q: %v", extractFilter, err)
+	}
 
 	// Open the pack
 	p, err := pack.Open(packPath)
@@ -87,6 +95,11 @@ func runExtract(cmd *cobra.Command, args []string) error {
 	}
 	defer func() { _ = p.Close() }()
 
+	// Checked here rather than inside Extract so a dry run fails the same way.
+	if err := p.VerifyIntegrity(); err != nil {
+		return exitError("failed to extract artifacts: integrity verification failed: %v", err)
+	}
+
 	// Dry-run mode: show what would be extracted without writing files
 	if extractDryRun {
 		return runExtractDryRun(p, requestedPaths, out)
@@ -94,12 +107,16 @@ func runExtract(cmd *cobra.Command, args []string) error {
 
 	// Extract artifacts
 	result, err := p.Extract(pack.ExtractOptions{
-		OutputDir: extractOutput,
-		Paths:     requestedPaths,
-		All:       extractAll,
-		Filter:    extractFilter,
-		Force:     extractForce,
+		OutputDir:           extractOutput,
+		Paths:               requestedPaths,
+		All:                 extractAll,
+		Filter:              extractFilter,
+		Force:               extractForce,
+		SkipPreVerification: true,
 	})
+	if errors.Is(err, pack.ErrArtifactExists) {
+		return exitError("failed to extract artifacts: %v (use --force to overwrite)\n\nArtifacts extracted before it stay on disk. The rest were not extracted.", err)
+	}
 	if err != nil {
 		return exitError("failed to extract artifacts: %v", err)
 	}
@@ -119,9 +136,11 @@ func runExtract(cmd *cobra.Command, args []string) error {
 	}
 
 	out.Success("Extracted %d artifact(s) to %s", len(result.Extracted), extractOutput)
+	// Extract returns absolute paths, and Rel fails from a relative base.
+	base, _ := filepath.Abs(extractOutput)
 	for _, extractedPath := range result.Extracted {
 		// Show path relative to output dir if possible
-		relPath, err := filepath.Rel(extractOutput, extractedPath)
+		relPath, err := filepath.Rel(base, extractedPath)
 		if err != nil {
 			relPath = extractedPath
 		}
@@ -146,11 +165,13 @@ Examples:
 }
 
 func runExtractDryRun(p *pack.Pack, requestedPaths []string, out *output.Writer) error {
-	manifest := p.Manifest()
-
-	toExtract, err := selectArtifactsForDryRun(manifest.Artifacts, requestedPaths)
+	toExtract, err := p.SelectArtifacts(pack.ExtractOptions{
+		Paths:  requestedPaths,
+		All:    extractAll,
+		Filter: extractFilter,
+	})
 	if err != nil {
-		return err
+		return exitError("%v", err)
 	}
 
 	if len(toExtract) == 0 {
@@ -184,44 +205,6 @@ func runExtractDryRun(p *pack.Pack, requestedPaths []string, out *output.Writer)
 	}
 
 	return nil
-}
-
-func selectArtifactsForDryRun(artifacts []pack.Artifact, requestedPaths []string) ([]pack.Artifact, error) {
-	var toExtract []pack.Artifact
-	for _, artifact := range artifacts {
-		if artifact.Type != "embedded" {
-			continue
-		}
-		include, err := shouldExtractArtifact(artifact, requestedPaths)
-		if err != nil {
-			return nil, err
-		}
-		if include {
-			toExtract = append(toExtract, artifact)
-		}
-	}
-	return toExtract, nil
-}
-
-func shouldExtractArtifact(artifact pack.Artifact, requestedPaths []string) (bool, error) {
-	if len(requestedPaths) > 0 {
-		for _, reqPath := range requestedPaths {
-			if artifact.Path == reqPath {
-				return true, nil
-			}
-		}
-		return false, nil
-	}
-
-	if extractFilter != "" {
-		matched, err := path.Match(extractFilter, path.Base(artifact.Path))
-		if err != nil {
-			return false, exitError("invalid --filter pattern %q: %v", extractFilter, err)
-		}
-		return matched, nil
-	}
-
-	return extractAll, nil
 }
 
 func calculateTotalArtifactSize(artifacts []pack.Artifact) int64 {

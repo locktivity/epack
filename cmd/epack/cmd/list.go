@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"path"
-	"strings"
 
 	"github.com/locktivity/epack/internal/cli/output"
 	"github.com/locktivity/epack/pack"
@@ -20,11 +19,11 @@ func init() {
 	listCmd.AddCommand(listAttestationsCmd)
 	listCmd.AddCommand(listSourcesCmd)
 
-	// Add flags to all subcommands
-	for _, cmd := range []*cobra.Command{listArtifactsCmd, listAttestationsCmd, listSourcesCmd} {
-		cmd.Flags().BoolVarP(&listLong, "long", "l", false, "detailed information")
-		cmd.Flags().StringVar(&listFilter, "filter", "", "filter by path pattern (glob)")
-	}
+	listArtifactsCmd.Flags().BoolVarP(&listLong, "long", "l", false, "detailed information")
+	listArtifactsCmd.Flags().StringVar(&listFilter, "filter", "", "filter by path pattern (glob)")
+	listAttestationsCmd.Flags().StringVar(&listFilter, "filter", "", "filter by path pattern (glob)")
+	listSourcesCmd.Flags().BoolVarP(&listLong, "long", "l", false, "detailed information")
+	listSourcesCmd.Flags().StringVar(&listFilter, "filter", "", "filter by source name (glob)")
 }
 
 var listCmd = &cobra.Command{
@@ -69,8 +68,7 @@ var listAttestationsCmd = &cobra.Command{
 	Long: `List all attestation files in the pack.
 
 Examples:
-  epack list attestations evidence.epack
-  epack list attestations -l evidence.epack`,
+  epack list attestations evidence.epack`,
 	Args: cobra.ExactArgs(1),
 	RunE: runListAttestations,
 }
@@ -81,7 +79,14 @@ var listSourcesCmd = &cobra.Command{
 	Long: `List all source collectors declared in the manifest.
 
 Examples:
-  epack list sources evidence.epack`,
+  # List source names and versions
+  epack list sources evidence.epack
+
+  # Detailed listing with each source's artifact count
+  epack list sources -l evidence.epack
+
+  # Filter by source name
+  epack list sources --filter "okta*" evidence.epack`,
 	Args: cobra.ExactArgs(1),
 	RunE: runListSources,
 }
@@ -113,41 +118,41 @@ func runListAll(cmd *cobra.Command, args []string) error {
 		})
 	}
 
-	// Human-readable output
+	// The section headers tell the three lists apart, so --quiet keeps them.
 	palette := out.Palette()
 
 	// Artifacts section
-	out.Print("%s (%d)\n", palette.Bold("Artifacts"), len(manifest.Artifacts))
+	out.PrintAlways("%s (%d)\n", palette.Bold("Artifacts"), len(manifest.Artifacts))
 	if len(manifest.Artifacts) == 0 {
-		out.Print("  none\n")
+		out.PrintAlways("  none\n")
 	} else {
 		for _, a := range manifest.Artifacts {
-			out.Print("  %s\n", a.Path)
+			out.PrintAlways("  %s\n", a.Path)
 		}
 	}
-	out.Print("\n")
+	out.PrintAlways("\n")
 
 	// Attestations section
-	out.Print("%s (%d)\n", palette.Bold("Attestations"), len(attestations))
+	out.PrintAlways("%s (%d)\n", palette.Bold("Attestations"), len(attestations))
 	if len(attestations) == 0 {
-		out.Print("  none\n")
+		out.PrintAlways("  none\n")
 	} else {
 		for _, a := range attestations {
-			out.Print("  %s\n", a)
+			out.PrintAlways("  %s\n", a)
 		}
 	}
-	out.Print("\n")
+	out.PrintAlways("\n")
 
 	// Sources section
-	out.Print("%s (%d)\n", palette.Bold("Sources"), len(manifest.Sources))
+	out.PrintAlways("%s (%d)\n", palette.Bold("Sources"), len(manifest.Sources))
 	if len(manifest.Sources) == 0 {
-		out.Print("  none\n")
+		out.PrintAlways("  none\n")
 	} else {
 		for _, s := range manifest.Sources {
 			if s.Version != "" {
-				out.Print("  %s:%s\n", s.Name, s.Version)
+				out.PrintAlways("  %s:%s\n", s.Name, s.Version)
 			} else {
-				out.Print("  %s\n", s.Name)
+				out.PrintAlways("  %s\n", s.Name)
 			}
 		}
 	}
@@ -205,7 +210,7 @@ func runListArtifacts(cmd *cobra.Command, args []string) error {
 		_ = table.Flush()
 	} else {
 		for _, a := range artifacts {
-			out.Print("%s\n", a.Path)
+			out.PrintAlways("%s\n", a.Path)
 		}
 	}
 
@@ -244,7 +249,7 @@ func runListAttestations(cmd *cobra.Command, args []string) error {
 	}
 
 	for _, a := range attestations {
-		out.Print("%s\n", a)
+		out.PrintAlways("%s\n", a)
 	}
 
 	return nil
@@ -260,15 +265,21 @@ func runListSources(cmd *cobra.Command, args []string) error {
 	}
 	defer func() { _ = p.Close() }()
 
-	manifest := p.Manifest()
+	sources := p.Manifest().Sources
+	if listFilter != "" {
+		if _, err := path.Match(listFilter, ""); err != nil {
+			return exitError("invalid filter pattern %q: %v", listFilter, err)
+		}
+		sources = filterSources(sources, listFilter)
+	}
 
 	// JSON output
 	if out.IsJSON() {
-		return out.JSON(manifest.Sources)
+		return out.JSON(sources)
 	}
 
 	// Human-readable output
-	if len(manifest.Sources) == 0 {
+	if len(sources) == 0 {
 		out.Print("No sources found\n")
 		return nil
 	}
@@ -276,24 +287,24 @@ func runListSources(cmd *cobra.Command, args []string) error {
 	if listLong {
 		table := out.Table()
 		table.Header("NAME", "VERSION", "ARTIFACTS")
-		for _, s := range manifest.Sources {
+		for _, s := range sources {
 			version := s.Version
 			if version == "" {
 				version = "-"
 			}
 			artifactCount := "-"
-			if len(s.Artifacts) > 0 {
-				artifactCount = strings.Join(s.Artifacts, ", ")
+			if s.Artifacts != nil {
+				artifactCount = s.Artifacts.String()
 			}
 			table.Row(s.Name, version, artifactCount)
 		}
 		_ = table.Flush()
 	} else {
-		for _, s := range manifest.Sources {
+		for _, s := range sources {
 			if s.Version != "" {
-				out.Print("%s:%s\n", s.Name, s.Version)
+				out.PrintAlways("%s:%s\n", s.Name, s.Version)
 			} else {
-				out.Print("%s\n", s.Name)
+				out.PrintAlways("%s\n", s.Name)
 			}
 		}
 	}
@@ -306,6 +317,16 @@ func filterArtifacts(artifacts []pack.Artifact, pattern string) []pack.Artifact 
 	for _, a := range artifacts {
 		if matchPath(a.Path, pattern) {
 			result = append(result, a)
+		}
+	}
+	return result
+}
+
+func filterSources(sources []pack.Source, pattern string) []pack.Source {
+	result := []pack.Source{}
+	for _, s := range sources {
+		if matchPath(s.Name, pattern) {
+			result = append(result, s)
 		}
 	}
 	return result

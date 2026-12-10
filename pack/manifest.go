@@ -1,10 +1,13 @@
 package pack
 
 import (
+	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"github.com/locktivity/epack/errors"
 	"github.com/locktivity/epack/internal/digest"
+	"github.com/locktivity/epack/internal/jcsutil"
 	"github.com/locktivity/epack/internal/jsonutil"
 	"github.com/locktivity/epack/internal/limits"
 	"github.com/locktivity/epack/internal/packpath"
@@ -56,6 +59,9 @@ func ValidateManifestBytes(jsonBytes []byte) error {
 //   - Artifact path safety (no traversal, Windows collision detection)
 //   - Digest format validation
 //   - Size range checks (non-negative, within limits)
+//   - Integer fields (size and artifacts counts) are JSON numbers, not strings,
+//     and whole numbers from 0 to 2^53-1. The returned manifest holds them as
+//     plain integers, so 1e3 reads as 1000.
 //
 // SECURITY: This is the primary entrypoint for manifest parsing. All manifest bytes
 // MUST pass through this function before being trusted.
@@ -65,11 +71,74 @@ func ParseManifest(jsonBytes []byte) (*Manifest, error) {
 		return nil, err
 	}
 
+	if err := normalizeIntegers(jsonBytes, &manifest); err != nil {
+		return nil, err
+	}
+
 	if err := validateManifest(&manifest); err != nil {
 		return nil, err
 	}
 
 	return &manifest, nil
+}
+
+// rawIntegers holds the manifest's integer fields as raw JSON. json.Number
+// also decodes a quoted number, so only the raw form shows a string.
+type rawIntegers struct {
+	Sources []struct {
+		Artifacts json.RawMessage `json:"artifacts"`
+	} `json:"sources"`
+	Artifacts []struct {
+		Size json.RawMessage `json:"size"`
+	} `json:"artifacts"`
+	Provenance *struct {
+		SourcePacks []struct {
+			Artifacts json.RawMessage `json:"artifacts"`
+		} `json:"source_packs"`
+	} `json:"provenance"`
+}
+
+// normalizeIntegers checks each integer field against spec §3.2 and rewrites
+// it as a plain integer, the form the manifest digest covers, so 1e3 reads as 1000.
+func normalizeIntegers(jsonBytes []byte, manifest *Manifest) error {
+	var raw rawIntegers
+	if err := json.Unmarshal(jsonBytes, &raw); err != nil {
+		return errors.E(errors.InvalidJSON, "invalid JSON", err)
+	}
+	for i, a := range raw.Artifacts {
+		if err := normalizeInteger(a.Size, manifest.Artifacts[i].Size, fmt.Sprintf("size for artifact at index %d", i)); err != nil {
+			return err
+		}
+	}
+	for i, s := range raw.Sources {
+		if err := normalizeInteger(s.Artifacts, manifest.Sources[i].Artifacts, fmt.Sprintf("artifacts for source at index %d", i)); err != nil {
+			return err
+		}
+	}
+	if raw.Provenance != nil {
+		for i, sp := range raw.Provenance.SourcePacks {
+			if err := normalizeInteger(sp.Artifacts, &manifest.Provenance.SourcePacks[i].Artifacts, fmt.Sprintf("artifacts for source pack at index %d", i)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// normalizeInteger leaves an absent or null field to the required-field checks.
+func normalizeInteger(raw json.RawMessage, n *json.Number, field string) error {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	if raw[0] == '"' {
+		return errors.E(errors.InvalidManifest, fmt.Sprintf("invalid %s: %s is a string, not a number", field, raw), nil)
+	}
+	v, err := jcsutil.SafeIntNonNegative(*n)
+	if err != nil {
+		return errors.E(errors.InvalidManifest, fmt.Sprintf("invalid %s: must be a whole number from 0 to %d, got %s", field, jcsutil.MaxSafeInt, *n), nil)
+	}
+	*n = json.Number(strconv.FormatInt(v, 10))
+	return nil
 }
 
 func validateManifest(manifest *Manifest) error {

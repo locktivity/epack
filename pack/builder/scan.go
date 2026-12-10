@@ -1,6 +1,7 @@
 package builder
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 )
@@ -28,6 +29,7 @@ type ArtifactSource struct {
 //
 // For sources with SourcePath containing glob patterns, all matching files are added.
 // For sources with SourcePath pointing to a file, that file is added.
+// A SourcePath that matches no files is an error.
 // For sources with Data, the raw bytes are added directly.
 func (b *Builder) AddArtifacts(sources []ArtifactSource) error {
 	for _, src := range sources {
@@ -73,14 +75,36 @@ func (b *Builder) addFileSource(src ArtifactSource) error {
 		return nil
 	}
 
-	// Expand glob pattern
-	matches, err := filepath.Glob(src.SourcePath)
+	files, err := ExpandFileSource(src)
 	if err != nil {
 		return err
 	}
+	for _, f := range files {
+		opts := ArtifactOptions{
+			ContentType: f.ContentType,
+		}
+		if err := b.AddFileWithOptions(f.DestPath, f.SourcePath, opts); err != nil {
+			return err
+		}
+	}
 
+	return nil
+}
+
+// ExpandFileSource returns one source for each file that src.SourcePath
+// matches, with the pack path AddArtifacts gives that file. It returns an
+// error when the pattern is invalid or matches no files.
+func ExpandFileSource(src ArtifactSource) ([]ArtifactSource, error) {
+	matches, err := filepath.Glob(src.SourcePath)
+	if err != nil {
+		return nil, fmt.Errorf("invalid glob pattern %q: %w", src.SourcePath, err)
+	}
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("no files matching %q", src.SourcePath)
+	}
+
+	files := make([]ArtifactSource, 0, len(matches))
 	for _, match := range matches {
-		// Determine destination path
 		destPath := src.DestPath
 		if destPath == "" {
 			destPath = "artifacts/" + filepath.Base(match)
@@ -89,18 +113,15 @@ func (b *Builder) addFileSource(src ArtifactSource) error {
 			destPath = strings.TrimSuffix(destPath, "/") + "/" + filepath.Base(match)
 		}
 
-		// Ensure artifacts/ prefix
 		if !strings.HasPrefix(destPath, "artifacts/") {
 			destPath = "artifacts/" + destPath
 		}
 
-		opts := ArtifactOptions{
+		files = append(files, ArtifactSource{
+			SourcePath:  match,
+			DestPath:    destPath,
 			ContentType: src.ContentType,
-		}
-		if err := b.AddFileWithOptions(destPath, match, opts); err != nil {
-			return err
-		}
+		})
 	}
-
-	return nil
+	return files, nil
 }

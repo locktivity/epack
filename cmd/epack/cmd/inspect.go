@@ -78,7 +78,7 @@ func runInspect(cmd *cobra.Command, args []string) error {
 	manifest := p.Manifest()
 
 	if inspectDigest {
-		out.Println(manifest.PackDigest)
+		out.PrintAlways("%s\n", manifest.PackDigest)
 		return nil
 	}
 
@@ -121,7 +121,7 @@ func printInspectMappings(out *output.Writer, p *pack.Pack, artifacts []pack.Art
 			out.Section("Control Mappings")
 			printed = true
 		}
-		line := fmt.Sprintf("  %s  %d entries", a.Path, len(doc.Mappings))
+		line := fmt.Sprintf("  %s  %d %s", a.Path, len(doc.Mappings), countNoun("entry", len(doc.Mappings)))
 		if doc.Profile.ID != "" {
 			line += "  against " + doc.Profile.ID
 		}
@@ -137,7 +137,7 @@ func printRawManifest(out *output.Writer, manifest pack.Manifest) error {
 	if err != nil {
 		return exitError("failed to marshal manifest: %v", err)
 	}
-	out.Println(string(data))
+	out.PrintAlways("%s\n", data)
 	return nil
 }
 
@@ -159,8 +159,22 @@ func printInspectJSON(out *output.Writer, manifest pack.Manifest, manifestDigest
 }
 
 func printInspectSummary(out *output.Writer, manifest pack.Manifest, attestations []string) {
-	out.Print("%s  %s  %d artifacts  %d attestations\n",
-		manifest.Stream, output.FormatDigest(manifest.PackDigest), len(manifest.Artifacts), len(attestations))
+	out.PrintAlways("%s  %s  %d %s  %d %s\n",
+		manifest.Stream, output.FormatDigest(manifest.PackDigest),
+		len(manifest.Artifacts), countNoun("artifact", len(manifest.Artifacts)),
+		len(attestations), countNoun("attestation", len(attestations)))
+}
+
+// countNoun is singular for a count of one and its plural for any other
+// count: a consonant and y become ies (entry, entries), and other nouns add s.
+func countNoun(singular string, n int) string {
+	if n == 1 {
+		return singular
+	}
+	if stem, ok := strings.CutSuffix(singular, "y"); ok && stem != "" && !strings.ContainsAny(stem[len(stem)-1:], "aeiou") {
+		return stem + "ies"
+	}
+	return singular + "s"
 }
 
 func printInspectHuman(out *output.Writer, packPath string, manifest pack.Manifest, attestations []string) {

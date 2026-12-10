@@ -260,8 +260,20 @@ func formatFloatFiniteIEEE(f float64) (string, error) {
 	return s, nil
 }
 
+// SafeIntNonNegative returns n as an integer if NumberPolicySafeIntNonNegative
+// accepts it, so a reader sees the same value canonicalization writes.
+func SafeIntNonNegative(n json.Number) (int64, error) {
+	s, err := formatNumber(n, NumberPolicySafeIntNonNegative)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(s, 10, 64)
+}
+
 // formatSafeIntNonNegative validates and formats a number string as a non-negative
 // safe integer. Returns an error if the number is negative, fractional, or exceeds MaxSafeInt.
+// Wholeness is decided on the exact decimal value, not a float64, so 1.5e3 is
+// 1500 and 4.5035996273704965e15 stays fractional.
 func formatSafeIntNonNegative(s string) (string, error) {
 	if i, err := strconv.ParseInt(s, 10, 64); err == nil {
 		if i < 0 {
@@ -273,47 +285,94 @@ func formatSafeIntNonNegative(s string) (string, error) {
 		return strconv.FormatInt(i, 10), nil
 	}
 
-	if hasFractionalMantissa(s) {
+	neg, digits, point, ok := decimalDigits(s)
+	if !ok {
+		return "", fmt.Errorf("jcsutil: invalid number %q", s)
+	}
+	if digits == "" {
+		return "0", nil
+	}
+	if point < len(digits) {
 		return "", fmt.Errorf("jcsutil: fractional number %q", s)
 	}
-
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil {
-		return "", fmt.Errorf("jcsutil: invalid number %q: %w", s, err)
+	if neg {
+		return "", fmt.Errorf("jcsutil: negative number %q", s)
 	}
-	if math.IsNaN(f) || math.IsInf(f, 0) {
-		return "", fmt.Errorf("jcsutil: non-finite number %q", s)
+	if point > maxSafeIntDigits {
+		return "", fmt.Errorf("jcsutil: number %q exceeds max safe integer", s)
 	}
-	if f < 0 {
-		return "", fmt.Errorf("jcsutil: negative number %v", f)
+	i, err := strconv.ParseInt(digits+strings.Repeat("0", point-len(digits)), 10, 64)
+	if err != nil || i > MaxSafeInt {
+		return "", fmt.Errorf("jcsutil: number %q exceeds max safe integer", s)
 	}
-	if f > float64(MaxSafeInt) {
-		return "", fmt.Errorf("jcsutil: number %v exceeds max safe integer", f)
-	}
-	if f != math.Trunc(f) {
-		return "", fmt.Errorf("jcsutil: fractional number %q", s)
-	}
-	return strconv.FormatInt(int64(f), 10), nil
+	return strconv.FormatInt(i, 10), nil
 }
 
-// hasFractionalMantissa checks if a number string has non-zero digits after the decimal point.
-func hasFractionalMantissa(s string) bool {
-	expIdx := strings.IndexAny(s, "eE")
-	mantissa := s
-	if expIdx != -1 {
-		mantissa = s[:expIdx]
+// maxSafeIntDigits is the number of decimal digits in MaxSafeInt.
+const maxSafeIntDigits = 16
+
+// decimalDigits reads a JSON number (RFC 8259 grammar) as its significant
+// digits, without leading or trailing zeros, and point, the count of digits
+// before the decimal point: the value is digits * 10^(point-len(digits)).
+// digits is empty when the value is zero.
+func decimalDigits(s string) (neg bool, digits string, point int, ok bool) {
+	rest := s
+	if strings.HasPrefix(rest, "-") {
+		neg, rest = true, rest[1:]
 	}
-	dotIdx := strings.IndexByte(mantissa, '.')
-	if dotIdx == -1 {
-		return false
+	intEnd := scanDigits(rest)
+	if intEnd == 0 || (intEnd > 1 && rest[0] == '0') {
+		return false, "", 0, false
 	}
-	afterDot := mantissa[dotIdx+1:]
-	for i := 0; i < len(afterDot); i++ {
-		if afterDot[i] != '0' {
-			return true
+	intPart, frac := rest[:intEnd], ""
+	rest = rest[intEnd:]
+	if strings.HasPrefix(rest, ".") {
+		n := scanDigits(rest[1:])
+		if n == 0 {
+			return false, "", 0, false
+		}
+		frac, rest = rest[1:1+n], rest[1+n:]
+	}
+	exp := 0
+	if rest != "" {
+		if rest[0] != 'e' && rest[0] != 'E' {
+			return false, "", 0, false
+		}
+		rest = rest[1:]
+		expNeg := false
+		if rest != "" && (rest[0] == '+' || rest[0] == '-') {
+			expNeg, rest = rest[0] == '-', rest[1:]
+		}
+		n := scanDigits(rest)
+		if n == 0 || n != len(rest) {
+			return false, "", 0, false
+		}
+		// Past nine digits the exponent alone decides the result; capping it
+		// keeps point from overflowing.
+		expDigits := strings.TrimLeft(rest, "0")
+		if len(expDigits) > 9 {
+			exp = 1_000_000_000
+		} else if expDigits != "" {
+			exp, _ = strconv.Atoi(expDigits)
+		}
+		if expNeg {
+			exp = -exp
 		}
 	}
-	return false
+
+	all := intPart + frac
+	trimmed := strings.TrimLeft(all, "0")
+	point = len(intPart) - (len(all) - len(trimmed)) + exp
+	return neg, strings.TrimRight(trimmed, "0"), point, true
+}
+
+// scanDigits returns the length of the run of ASCII digits at the start of s.
+func scanDigits(s string) int {
+	i := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	return i
 }
 
 // lessUTF16 compares two strings by UTF-16 code unit lexicographic order,

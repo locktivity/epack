@@ -7,8 +7,15 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/locktivity/epack/errors"
 	"github.com/locktivity/epack/internal/safefile"
 )
+
+// ErrArtifactExists is returned, wrapped with the file's path, when Extract
+// would overwrite an existing file and Force is not set. Artifacts are
+// written in pack order, so those before the existing file are on disk and
+// the rest are not written.
+var ErrArtifactExists = errors.E(errors.AlreadyExists, "file already exists", nil)
 
 // SafeExtractAll returns ExtractOptions configured for secure extraction.
 // This is the recommended way to configure extraction for production use.
@@ -44,7 +51,8 @@ type ExtractOptions struct {
 	All bool
 
 	// Filter is a glob pattern to match artifact paths.
-	// Only artifacts matching the pattern are extracted.
+	// Only artifacts whose full path or base name matches the pattern are
+	// extracted. On its own it selects from every artifact.
 	Filter string
 
 	// Force overwrites existing files when true.
@@ -83,13 +91,11 @@ func (p *Pack) Extract(opts ExtractOptions) (*ExtractResult, error) {
 	if err := maybeVerifyBeforeExtract(p, opts.SkipPreVerification); err != nil {
 		return nil, err
 	}
-	absOutputDir, err := prepareOutputDir(opts.OutputDir)
+	toExtract, err := p.SelectArtifacts(opts)
 	if err != nil {
 		return nil, err
 	}
-
-	// Determine which artifacts to extract
-	toExtract, err := p.selectArtifacts(opts)
+	absOutputDir, err := prepareOutputDir(opts.OutputDir)
 	if err != nil {
 		return nil, err
 	}
@@ -158,24 +164,41 @@ func prepareOutputDir(outputDir string) (string, error) {
 	return absOutputDir, nil
 }
 
-// selectArtifacts determines which artifacts to extract based on options.
-func (p *Pack) selectArtifacts(opts ExtractOptions) ([]Artifact, error) {
-	manifest := p.Manifest()
-
-	if opts.All {
-		// Return defensive copy to prevent callers from modifying internal state
-		return slices.Clone(manifest.Artifacts), nil
-	}
-
+// SelectArtifacts returns the artifacts Extract would write for opts,
+// without reading or writing anything.
+//
+// It starts from every artifact when All is set, from Paths when they are
+// given, and from every artifact when only Filter is set. A named path that
+// isn't in the pack is an error. Filter then keeps the artifacts whose full
+// path or base name matches it, and an invalid pattern is an error.
+func (p *Pack) SelectArtifacts(opts ExtractOptions) ([]Artifact, error) {
 	if opts.Filter != "" {
-		return filterArtifactsByPattern(manifest.Artifacts, opts.Filter), nil
+		if _, err := path.Match(opts.Filter, ""); err != nil {
+			return nil, fmt.Errorf("invalid filter pattern %q: %w", opts.Filter, err)
+		}
 	}
 
-	if len(opts.Paths) > 0 {
-		return selectArtifactsByPaths(manifest.Artifacts, opts.Paths)
+	artifacts := p.Manifest().Artifacts
+	var selected []Artifact
+	switch {
+	case opts.All:
+		// Defensive copy so callers can't modify the manifest.
+		selected = slices.Clone(artifacts)
+	case len(opts.Paths) > 0:
+		var err error
+		if selected, err = selectArtifactsByPaths(artifacts, opts.Paths); err != nil {
+			return nil, err
+		}
+	case opts.Filter != "":
+		selected = artifacts
+	default:
+		return nil, fmt.Errorf("specify artifact paths, All=true, or Filter pattern")
 	}
 
-	return nil, fmt.Errorf("specify artifact paths, All=true, or Filter pattern")
+	if opts.Filter == "" {
+		return selected, nil
+	}
+	return filterArtifactsByPattern(selected, opts.Filter), nil
 }
 
 func filterArtifactsByPattern(artifacts []Artifact, pattern string) []Artifact {
@@ -244,7 +267,7 @@ func (p *Pack) extractArtifactWithBudget(absOutputDir string, a Artifact, force 
 		// This eliminates the TOCTOU race between existence check and file creation.
 		if err := safefile.WriteFileExclusive(absOutputDir, a.Path, data.Bytes()); err != nil {
 			if err == safefile.ErrFileExists {
-				return "", fmt.Errorf("file already exists: %s (use Force=true to overwrite)", outPath)
+				return "", fmt.Errorf("%w: %s", ErrArtifactExists, outPath)
 			}
 			return "", fmt.Errorf("writing %s: %w", outPath, err)
 		}

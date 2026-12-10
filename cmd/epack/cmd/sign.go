@@ -10,6 +10,7 @@ import (
 	"github.com/locktivity/epack/internal/cli/output"
 	"github.com/locktivity/epack/internal/securityaudit"
 	"github.com/locktivity/epack/internal/securitypolicy"
+	"github.com/locktivity/epack/pack"
 	"github.com/locktivity/epack/sign"
 	"github.com/spf13/cobra"
 )
@@ -110,9 +111,8 @@ func runSign(cmd *cobra.Command, args []string) error {
 	out := outputWriter()
 	ctx := cmdContext(cmd)
 
-	// Check pack exists
-	if _, err := os.Stat(packPath); os.IsNotExist(err) {
-		return exitError("pack not found: %s", packPath)
+	if err := checkSignPackOpens(packPath); err != nil {
+		return err
 	}
 
 	opts := signOptionsFromFlags()
@@ -146,6 +146,17 @@ func runSign(cmd *cobra.Command, args []string) error {
 	signSpinner.Success("Pack signed")
 
 	return printSignResult(out, packPath)
+}
+
+// checkSignPackOpens fails on a pack that can't be opened before any signer is
+// prepared, so a bad path never starts authentication. SignPackFile opens the
+// pack again to sign it.
+func checkSignPackOpens(packPath string) error {
+	p, err := pack.Open(packPath)
+	if err != nil {
+		return packOpenError(packPath, err)
+	}
+	return p.Close()
 }
 
 // signOptionsFromFlags signs in the browser only when nothing else can sign

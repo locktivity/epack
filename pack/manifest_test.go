@@ -695,7 +695,7 @@ func TestManifest_Copy(t *testing.T) {
 		GeneratedAt: "2024-01-15T10:30:00Z",
 		PackDigest:  "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
 		Sources: []Source{
-			{Name: "collector1", Version: "1.0.0", Artifacts: []string{"a", "b"}},
+			{Name: "collector1", Version: "1.0.0"},
 			{Name: "collector2", Version: "2.0.0"},
 		},
 		Artifacts: []Artifact{
@@ -724,6 +724,8 @@ func TestManifest_Copy(t *testing.T) {
 	// Set size for artifact
 	size := jsonNumber("1024")
 	original.Artifacts[0].Size = &size
+	count := jsonNumber("2")
+	original.Sources[0].Artifacts = &count
 
 	copied := original.Copy()
 
@@ -747,9 +749,9 @@ func TestManifest_Copy(t *testing.T) {
 		t.Error("Mutating copy affected original Sources")
 	}
 
-	// Verify Sources artifacts slice is deep copied
-	copied.Sources[0].Artifacts[0] = "modified"
-	if original.Sources[0].Artifacts[0] == "modified" {
+	// Verify Sources artifact count is deep copied
+	*copied.Sources[0].Artifacts = "9"
+	if original.Sources[0].Artifacts.String() != "2" {
 		t.Error("Mutating copy affected original Source.Artifacts")
 	}
 
@@ -811,10 +813,11 @@ func TestManifest_Copy_NilFields(t *testing.T) {
 }
 
 func TestSource_Copy(t *testing.T) {
+	count := jsonNumber("3")
 	original := &Source{
 		Name:      "collector",
 		Version:   "1.0.0",
-		Artifacts: []string{"art1", "art2", "art3"},
+		Artifacts: &count,
 	}
 
 	copied := original.Copy()
@@ -823,13 +826,13 @@ func TestSource_Copy(t *testing.T) {
 	if copied.Name != original.Name {
 		t.Errorf("Name = %s, want %s", copied.Name, original.Name)
 	}
-	if len(copied.Artifacts) != len(original.Artifacts) {
-		t.Errorf("len(Artifacts) = %d, want %d", len(copied.Artifacts), len(original.Artifacts))
+	if copied.Artifacts == nil || *copied.Artifacts != *original.Artifacts {
+		t.Errorf("Artifacts = %v, want %v", copied.Artifacts, *original.Artifacts)
 	}
 
 	// Verify deep copy
-	copied.Artifacts[0] = "modified"
-	if original.Artifacts[0] == "modified" {
+	*copied.Artifacts = "9"
+	if original.Artifacts.String() != "3" {
 		t.Error("Mutating copy affected original")
 	}
 }

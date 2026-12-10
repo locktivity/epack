@@ -228,7 +228,7 @@ func printCollectResults(out *output.Writer, result *collector.CollectWorkflowRe
 	out.Print("  • Stream:     %s\n", result.Stream)
 
 	// Print evidence summary (what was actually collected)
-	printEvidenceSummary(out, result.PackPath)
+	printEvidenceSummary(out, result.PackPath, result.CollectorResults)
 
 	out.Print("\nOutput: %s\n", result.PackPath)
 
@@ -275,7 +275,7 @@ func formatBytes(bytes int64) string {
 }
 
 // printEvidenceSummary shows what evidence was collected from each source.
-func printEvidenceSummary(out *output.Writer, packPath string) {
+func printEvidenceSummary(out *output.Writer, packPath string, results []collector.RunResult) {
 	// Open the pack to read the manifest
 	p, err := pack.Open(packPath)
 	if err != nil {
@@ -294,9 +294,10 @@ func printEvidenceSummary(out *output.Writer, packPath string) {
 	out.Print("\n%s\n", palette.Bold("Evidence Collected:"))
 
 	// Group artifacts by source
+	collectors := artifactCollectors(results)
 	artifactsBySource := make(map[string][]pack.Artifact)
 	for _, artifact := range manifest.Artifacts {
-		source := findSourceForArtifact(manifest, artifact.Path)
+		source := collectors[artifact.Path]
 		artifactsBySource[source] = append(artifactsBySource[source], artifact)
 	}
 
@@ -316,7 +317,7 @@ func printEvidenceSummary(out *output.Writer, packPath string) {
 		}
 	}
 
-	// Print any artifacts without a source (shouldn't happen, but be safe)
+	// Print artifacts no collector wrote, such as sealed control mappings
 	if orphans := artifactsBySource[""]; len(orphans) > 0 {
 		out.Print("\n  %s\n", palette.Cyan("(other)"))
 		for _, artifact := range orphans {
@@ -371,16 +372,17 @@ func summarizeMappingArtifacts(p *pack.Pack, artifacts []pack.Artifact) string {
 	return summary
 }
 
-// findSourceForArtifact finds which source contributed an artifact.
-func findSourceForArtifact(manifest pack.Manifest, artifactPath string) string {
-	for _, source := range manifest.Sources {
-		for _, path := range source.Artifacts {
-			if path == artifactPath {
-				return source.Name
-			}
+// artifactCollectors maps each artifact path to the collector that wrote it.
+// The manifest's sources don't list their artifacts: the spec defines that
+// field as a count, so the run's results say who wrote what.
+func artifactCollectors(results []collector.RunResult) map[string]string {
+	collectors := make(map[string]string)
+	for _, r := range results {
+		for _, path := range collector.ArtifactPaths(r) {
+			collectors[path] = r.Collector
 		}
 	}
-	return ""
+	return collectors
 }
 
 // formatArtifactSummary creates a human-readable summary of an artifact.
