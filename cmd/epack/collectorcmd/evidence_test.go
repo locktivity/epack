@@ -9,35 +9,6 @@ import (
 	"github.com/locktivity/epack/pack"
 )
 
-func TestFindSourceForArtifact(t *testing.T) {
-	manifest := pack.Manifest{
-		Sources: []pack.Source{
-			{Name: "github", Artifacts: []string{"artifacts/github/posture.json", "artifacts/github/repos.json"}},
-			{Name: "aws", Artifacts: []string{"artifacts/aws/config.json"}},
-		},
-	}
-
-	tests := []struct {
-		path string
-		want string
-	}{
-		{"artifacts/github/posture.json", "github"},
-		{"artifacts/github/repos.json", "github"},
-		{"artifacts/aws/config.json", "aws"},
-		{"artifacts/unknown/data.json", ""},
-		{"", ""},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			got := findSourceForArtifact(manifest, tt.path)
-			if got != tt.want {
-				t.Errorf("findSourceForArtifact(%q) = %q, want %q", tt.path, got, tt.want)
-			}
-		})
-	}
-}
-
 func TestFormatArtifactSummary(t *testing.T) {
 	tests := []struct {
 		name     string

@@ -26,6 +26,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   signature check with `--insecure-skip-attestation-verify`. It used to
   ignore them, though the insecure ones still tripped strict production mode
   and wrote an insecure-bypass audit event
+- In the `pack/builder` package, `AddArtifacts` returns an error for a
+  `SourcePath` that matches no files. It used to add nothing and return nil
+- In the `pack` package, `ExtractOptions.Filter` narrows `All` and `Paths`
+  to the matching artifacts, and an invalid pattern is an error. With `All`
+  it used to be ignored, and with `Paths` it used to replace them
+- `epack list attestations` no longer accepts `-l, --long`, which printed
+  the same output as without it
+- New packs record each collector's artifact count in `sources[].artifacts`,
+  as the evidence-pack spec defines it. In Go, `packspec.Source.Artifacts`
+  (and `pack.Source.Artifacts`) is now a `*json.Number` count instead of a
+  `[]string`, and a manifest that gives a list there is refused, as other
+  verifiers refuse it. `builder.SourceOptions` has a new `Artifacts` count
+- A manifest whose `size` or `artifacts` count is a quoted number, such as
+  `"3"`, is refused with an error naming the field, as the evidence-pack spec
+  requires. epack used to read the string as the number. epack never wrote
+  quoted numbers, so only hand-made or third-party packs are affected
+- Manifest keys must match their field names exactly, and a manifest must be
+  valid UTF-8. epack used to accept `"PATH"` for `path`, and to read the
+  last of `"size"` and `"Size"`, where a verifier that follows the spec
+  refuses both as unknown fields. It also turned invalid UTF-8 into U+FFFD,
+  so two manifests that differed only in invalid bytes had the same digest.
+  epack never wrote either, so only hand-made or third-party packs are
+  affected
+- A manifest number counts as a whole number only when its exact decimal
+  value is one. epack used to round through a float, so it accepted
+  `45035996273704965e-1`, whose exact value is 4503599627370496.5. The
+  spec's `jcs/number-normalization.json` vector lists `1.2e3` as invalid,
+  but the spec text and `manifest/integer-validation.json` say to accept it,
+  and epack follows the text
+- `pack.Extract` returns an error wrapping the new `pack.ErrArtifactExists`
+  when a file already exists and `Force` is not set. The error no longer
+  ends with "(use Force=true to overwrite)", so match it with `errors.Is`
 
 ### ENHANCEMENTS
 
@@ -34,6 +66,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--insecure-skip-tlog` to accept ones signed with `--no-tlog`. It used to
   have no way to check key signatures, and its error asked for a public key
   it couldn't take. Its errors now name the flag to add
+- The `pack` package adds `(*Pack).SelectArtifacts`, which returns the
+  artifacts `Extract` would write, and the `pack/builder` package adds
+  `ExpandFileSource`, which returns the files and pack paths a source adds,
+  and `ValidateStream`, which reports whether `Build` accepts a stream
 
 ### BUG FIXES
 
@@ -69,6 +105,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - epack and the projects `epack sdk new` scaffolds are built with Go 1.27.5,
   and epack uses golang.org/x/net v0.64.0. Both fix GO-2026-7052 in HTTP/2.
   x/net brings golang.org/x/crypto v0.60.0 with it
+- `epack diff` checks both packs against their manifests first and fails,
+  naming the pack, when one doesn't match. It used to call a tampered pack
+  identical to the original, and `diff --artifact` printed an empty body for
+  the tampered artifact and exited 0
+- `epack extract --dry-run` lists exactly the artifacts the real run writes.
+  `--filter` narrows `--all` and named paths, matching the full path or the
+  file name, and an invalid pattern fails in both modes. The two used to
+  select differently, and the real run matched nothing for an invalid
+  pattern and exited 0
+- `epack build --file` fails with "no files matching" when the source
+  matches no files, as a positional path does, and `-v` lists each file with
+  its path in the pack. It used to build an empty pack and exit 0. A
+  `--file` glob with no destination keeps each file's name instead of
+  storing `artifacts/*.json/okta.json`, and a glob match whose name contains
+  `[` is no longer dropped
+- `--quiet` no longer hides the data of `epack inspect --digest`, `--raw`
+  and `--summary`, or the rows of `epack list`, so
+  `DIGEST=$(epack inspect p.epack --digest -q)` gets the digest. They used to
+  print nothing and exit 0
+- `epack sign` exits 2 for a file it can't open as a pack, as its help says,
+  and checks that before it prepares a signer. It used to print
+  "Authenticated" and then exit 1. `epack diff` also exits 2 for a pack it
+  can't open, like `inspect`, `list` and `extract`
+- `epack diff --artifact --json` prints a JSON object with the artifact's
+  status, its changes and any integrity error. It used to print the text diff
+- `epack collect` lists each artifact under the collector that wrote it in
+  its Evidence Collected summary. It used to list them all under "(other)"
+- `epack diff --artifact` shows only the lines within `-C, --context` lines
+  of a change (3 by default), with a `...` line between changes further
+  apart, and refuses a negative value. `-C` used to be ignored and every
+  line was printed. `--json` still lists every line
+- `epack list sources --filter` matches source names, as
+  `list artifacts --filter` matches paths, and refuses an invalid pattern.
+  It used to list every source
+- `epack extract` says `use --force to overwrite` when a file already
+  exists, and that artifacts extracted before it stay on disk and the rest
+  were not extracted. It used to say `use Force=true`
+- `epack extract -o <relative folder>` lists the written files as artifact
+  paths, such as `artifacts/okta.json`, as an absolute `-o` does. It used to
+  list absolute paths, including for the default `.`
+- epack opens packs whose `sources[].artifacts` is a count, such as the
+  evidence-pack spec's own samples. It used to refuse them with "cannot
+  unmarshal number ... of type []string"
+- `epack list sources -l` shows each collector's artifact count. The
+  ARTIFACTS column used to show `-` for every source
+- `epack extract --dry-run` checks the pack's integrity first and fails on a
+  tampered pack with the same error and exit code as a real extract. It used
+  to list the artifacts and exit 0
+- `epack inspect`, `epack inspect --summary` and `epack merge` match each
+  noun to its count, as in "1 artifact", "1 entry" and "Merged 1 pack"
+- epack opens packs whose `size` or `artifacts` count is written in exponent
+  form, such as `1e3` or `1.5e3`, as the evidence-pack spec requires (§3.2,
+  R-029). An exponent in `size`, or a fractional mantissa anywhere, used to
+  make the pack fail to open, verify, merge or sign. Manifest digests are
+  unchanged
+- `epack list sources -l`, `--json` and `inspect` print a count written as
+  `1e3` as `1000`
+- `epack verify` and every command that opens a pack refuse a manifest whose
+  keys differ from the spec's only in case, such as `"Size"` beside
+  `"size"`, so epack no longer reads a value that other verifiers refuse
 
 ## [0.14.1] - 2026-12-09
 

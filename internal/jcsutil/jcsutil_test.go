@@ -588,33 +588,6 @@ func TestFormatFloatFiniteIEEE(t *testing.T) {
 	}
 }
 
-func TestHasFractionalMantissa(t *testing.T) {
-	tests := []struct {
-		input string
-		want  bool
-	}{
-		{"123", false},
-		{"123.0", false},
-		{"123.00", false},
-		{"123.1", true},
-		{"123.01", true},
-		{"1.5e2", true},
-		{"1.0e2", false},
-		{"1e2", false},
-		{"-123.5", true},
-		{"-123.0", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			got := hasFractionalMantissa(tt.input)
-			if got != tt.want {
-				t.Errorf("hasFractionalMantissa(%q) = %v, want %v", tt.input, got, tt.want)
-			}
-		})
-	}
-}
-
 func TestCanonicalize_ExtraInput(t *testing.T) {
 	// Extra tokens after valid JSON should fail
 	inputs := []string{

@@ -38,12 +38,12 @@ type ProfileRef struct {
 
 // Source represents a source collector that contributed artifacts.
 type Source struct {
-	Name         string   `json:"name"`
-	Version      string   `json:"version"`
-	Source       string   `json:"source,omitempty"`        // Repository path (e.g., "github.com/locktivity/epack-collector-aws")
-	Commit       string   `json:"commit,omitempty"`        // Git commit SHA that built the collector binary
-	BinaryDigest string   `json:"binary_digest,omitempty"` // SHA256 digest of the collector binary
-	Artifacts    []string `json:"artifacts,omitempty"`
+	Name         string       `json:"name"`
+	Version      string       `json:"version"`
+	Source       string       `json:"source,omitempty"`        // Repository path (e.g., "github.com/locktivity/epack-collector-aws")
+	Commit       string       `json:"commit,omitempty"`        // Git commit SHA that built the collector binary
+	BinaryDigest string       `json:"binary_digest,omitempty"` // SHA256 digest of the collector binary
+	Artifacts    *json.Number `json:"artifacts,omitempty"`     // Number of artifacts the collector contributed
 }
 
 // Artifact represents an artifact in the manifest.
@@ -137,8 +137,8 @@ func (m *Manifest) Copy() Manifest {
 func (s *Source) Copy() Source {
 	cp := *s
 	if s.Artifacts != nil {
-		cp.Artifacts = make([]string, len(s.Artifacts))
-		copy(cp.Artifacts, s.Artifacts)
+		count := *s.Artifacts
+		cp.Artifacts = &count
 	}
 	return cp
 }

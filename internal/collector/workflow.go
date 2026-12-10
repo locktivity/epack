@@ -337,7 +337,8 @@ func runAndBuildPackWorkflow(ctx context.Context, cfg *config.JobConfig, workDir
 }
 
 // addCollectorSources adds each collector that ran as a source of the pack,
-// with the version, source, commit, and binary digest lf pins for it.
+// with the version, source, commit, and binary digest lf pins for it, and
+// the number of artifacts addCollectorArtifacts adds for it.
 func addCollectorSources(b *builder.Builder, results []RunResult, lf *lockfile.LockFile) {
 	platformKey := platform.Key(runtime.GOOS, runtime.GOARCH)
 	for _, r := range results {
@@ -363,6 +364,7 @@ func addCollectorSources(b *builder.Builder, results []RunResult, lf *lockfile.L
 			Source:       source,
 			Commit:       commit,
 			BinaryDigest: binaryDigest,
+			Artifacts:    len(ArtifactPaths(r)),
 		})
 	}
 }
@@ -608,6 +610,24 @@ func addCollectorArtifacts(b *builder.Builder, results []RunResult, collectedAt 
 		}
 	}
 	return nil
+}
+
+// ArtifactPaths returns the pack paths addCollectorArtifacts gives a
+// successful run's artifacts, so a caller can tell which collector wrote
+// each one. It returns nil for a failed run or output that doesn't parse.
+func ArtifactPaths(r RunResult) []string {
+	if !r.Success {
+		return nil
+	}
+	envelope, err := ParseCollectorOutput(r.Output)
+	if err != nil {
+		return nil
+	}
+	paths := make([]string, len(envelope.Artifacts))
+	for i, artifact := range envelope.Artifacts {
+		paths[i] = artifact.PathOrDefault(r.Collector, i)
+	}
+	return paths
 }
 
 // SECURITY: artifact.File is collector-controlled; ReadFileBeneath pins

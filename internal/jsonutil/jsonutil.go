@@ -5,6 +5,9 @@ package jsonutil
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
+	stderrors "errors"
 	"fmt"
 	"io"
 	"strings"
@@ -126,7 +129,11 @@ func DecodeNoDup[T any](jsonBytes []byte) (T, error) {
 	return out, nil
 }
 
-// DecodeStrict decodes JSON into a Go struct while enforcing no duplicate keys and disallowing unknown fields.
+// DecodeStrict decodes JSON into a Go struct while enforcing no duplicate keys
+// and disallowing unknown fields. A key must match its field's name exactly:
+// encoding/json would bind "Size" or "PATH" to the field named "size" or
+// "path", and keep the last of "size" and "Size", where a reader that follows
+// the spec refuses both as unknown fields.
 func DecodeStrict[T any](jsonBytes []byte) (T, error) {
 	var out T
 
@@ -134,25 +141,37 @@ func DecodeStrict[T any](jsonBytes []byte) (T, error) {
 		return out, err
 	}
 
-	decoder := json.NewDecoder(bytes.NewReader(jsonBytes))
-	decoder.DisallowUnknownFields()
-	decoder.UseNumber()
-
-	if err := decoder.Decode(&out); err != nil {
-		return out, errors.E(errors.InvalidJSON, "invalid JSON", err)
+	decoder := jsontext.NewDecoder(bytes.NewReader(jsonBytes))
+	if err := jsonv2.UnmarshalDecode(decoder, &out, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return out, errors.E(errors.InvalidJSON, "invalid JSON", strictDecodeError(err))
 	}
 
 	// Check for trailing data - must reject both:
 	// 1. Complete extra values like "{}{}" (extra decodes successfully)
-	// 2. Incomplete trailing data like "{}{" (extra fails but More() is true)
-	var extra any
-	if err := decoder.Decode(&extra); err == nil {
+	// 2. Incomplete trailing data like "{}{" (extra fails before the end)
+	if _, err := decoder.ReadValue(); err == nil {
 		return out, errors.E(errors.InvalidJSON, "invalid JSON: trailing data after top-level value", nil)
-	} else if decoder.More() {
-		// Decoder couldn't parse trailing data but there are more tokens
-		// This catches cases like "{}{" where trailing data is incomplete
+	} else if err != io.EOF {
 		return out, errors.E(errors.InvalidJSON, "invalid JSON: incomplete trailing data", nil)
 	}
 
 	return out, nil
+}
+
+// strictDecodeError keeps encoding/json's wording for a truncated document
+// and an unknown field, and adds where the field is, as in
+// `json: unknown field "PATH" at /artifacts/0`.
+func strictDecodeError(err error) error {
+	if stderrors.Is(err, io.ErrUnexpectedEOF) {
+		return io.ErrUnexpectedEOF
+	}
+	var semantic *jsonv2.SemanticError
+	if !stderrors.As(err, &semantic) || !stderrors.Is(semantic.Err, jsonv2.ErrUnknownName) {
+		return err
+	}
+	msg := fmt.Sprintf("json: unknown field %q", semantic.JSONPointer.LastToken())
+	if parent := semantic.JSONPointer.Parent(); parent != "" {
+		msg += " at " + string(parent)
+	}
+	return stderrors.New(msg)
 }

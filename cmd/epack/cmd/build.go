@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/locktivity/epack/internal/cli/output"
@@ -151,7 +150,10 @@ func runBuild(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	sources = appendFlagArtifacts(sources, out)
+	sources, err = appendFlagArtifacts(sources, out)
+	if err != nil {
+		return err
+	}
 
 	sources, err = appendStdinArtifact(sources, out)
 	if err != nil {
@@ -257,40 +259,46 @@ func addBuildSources(b *builder.Builder) {
 
 func appendPositionalArtifacts(sources []builder.ArtifactSource, artifacts []string, out *output.Writer) ([]builder.ArtifactSource, error) {
 	for _, path := range artifacts {
-		matches, err := filepath.Glob(path)
+		var err error
+		sources, err = appendFileArtifact(sources, builder.ArtifactSource{
+			SourcePath:  path,
+			ContentType: buildContentType,
+		}, out)
 		if err != nil {
-			return nil, exitError("invalid glob pattern %q: %v", path, err)
-		}
-		if len(matches) == 0 {
-			return nil, exitError("no files matching %q", path)
-		}
-		for _, match := range matches {
-			dest := "artifacts/" + filepath.Base(match)
-			sources = append(sources, builder.ArtifactSource{
-				SourcePath:  match,
-				DestPath:    dest,
-				ContentType: buildContentType,
-			})
-			out.Verbose("Adding %s -> %s\n", match, dest)
+			return nil, err
 		}
 	}
 	return sources, nil
 }
 
-func appendFlagArtifacts(sources []builder.ArtifactSource, out *output.Writer) []builder.ArtifactSource {
+func appendFlagArtifacts(sources []builder.ArtifactSource, out *output.Writer) ([]builder.ArtifactSource, error) {
 	for _, fileSpec := range buildFiles {
 		src, dest := parseFileSpec(fileSpec)
-		if dest == "" {
-			dest = "artifacts/" + filepath.Base(src)
-		}
-		sources = append(sources, builder.ArtifactSource{
+		var err error
+		sources, err = appendFileArtifact(sources, builder.ArtifactSource{
 			SourcePath:  src,
 			DestPath:    dest,
 			ContentType: buildContentType,
-		})
-		out.Verbose("Adding %s -> %s\n", src, dest)
+		}, out)
+		if err != nil {
+			return nil, err
+		}
 	}
-	return sources
+	return sources, nil
+}
+
+// appendFileArtifact fails a source that matches no files and logs each
+// match with its pack path. It appends the source, not its matches, because
+// the builder would read a matched name containing [ as a pattern.
+func appendFileArtifact(sources []builder.ArtifactSource, src builder.ArtifactSource, out *output.Writer) ([]builder.ArtifactSource, error) {
+	files, err := builder.ExpandFileSource(src)
+	if err != nil {
+		return nil, exitError("%v", err)
+	}
+	for _, f := range files {
+		out.Verbose("Adding %s -> %s\n", f.SourcePath, f.DestPath)
+	}
+	return append(sources, src), nil
 }
 
 func appendStdinArtifact(sources []builder.ArtifactSource, out *output.Writer) ([]builder.ArtifactSource, error) {

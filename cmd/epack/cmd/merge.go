@@ -160,7 +160,7 @@ func runMerge(cmd *cobra.Command, args []string) error {
 		return runMergeDryRun(sources, outputPath, out)
 	}
 
-	out.Verbose("Merging %d packs into %s\n", len(sources), outputPath)
+	out.Verbose("Merging %d %s into %s\n", len(sources), countNoun("pack", len(sources)), outputPath)
 
 	opts := merge.Options{
 		Stream:              stream,
@@ -492,7 +492,7 @@ func printMergeResult(out *output.Writer, outputPath, stream string, sources []m
 		})
 	}
 
-	out.Success("Merged %d packs into %s", len(sources), outputPath)
+	out.Success("Merged %d %s into %s", len(sources), countNoun("pack", len(sources)), outputPath)
 	out.Print("  Stream: %s\n", stream)
 	if mergeIncludeAttestations {
 		out.Print("  Attestations: embedded from source packs\n")

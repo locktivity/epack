@@ -97,19 +97,25 @@ type SourceOptions struct {
 	Source       string // Repository path (e.g., "github.com/locktivity/epack-collector-aws")
 	Commit       string // Git commit SHA that built the collector binary
 	BinaryDigest string // SHA256 digest of the collector binary (sha256:hex format)
+	Artifacts    int    // Number of artifacts the collector contributed; 0 leaves the count out
 }
 
 // AddSourceWithOptions adds a source collector with provenance information.
 // The source, commit, and binary_digest fields provide cryptographic proof of which
 // exact binary produced the artifacts, enabling supply chain verification.
 func (b *Builder) AddSourceWithOptions(name, version string, opts SourceOptions) *Builder {
-	b.sources = append(b.sources, pack.Source{
+	source := pack.Source{
 		Name:         name,
 		Version:      version,
 		Source:       opts.Source,
 		Commit:       opts.Commit,
 		BinaryDigest: opts.BinaryDigest,
-	})
+	}
+	if opts.Artifacts > 0 {
+		count := json.Number(strconv.Itoa(opts.Artifacts))
+		source.Artifacts = &count
+	}
+	b.sources = append(b.sources, source)
 	return b
 }
 
@@ -338,10 +344,19 @@ func (b *Builder) BuildContext(ctx context.Context, outputPath string) error {
 	return b.writeZip(outputPath, manifest)
 }
 
+// ValidateStream reports whether Build accepts stream as the pack's stream.
+// The spec calls the stream opaque, so only an empty one is refused.
+func ValidateStream(stream string) error {
+	if stream == "" {
+		return errors.E(errors.InvalidInput, "stream is required", nil)
+	}
+	return nil
+}
+
 // validate checks builder constraints before building.
 func (b *Builder) validate() error {
-	if b.stream == "" {
-		return errors.E(errors.InvalidInput, "stream is required", nil)
+	if err := ValidateStream(b.stream); err != nil {
+		return err
 	}
 	if len(b.artifacts) > b.maxArtifactCount {
 		return errors.E(errors.TooManyArtifacts,
