@@ -3,7 +3,9 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"strings"
 
+	"github.com/locktivity/epack/errors"
 	"github.com/locktivity/epack/internal/cli/output"
 	"github.com/locktivity/epack/internal/cli/sigstore"
 	"github.com/locktivity/epack/internal/securityaudit"
@@ -26,6 +28,8 @@ var (
 	mergeSubject                   string
 	mergeSubjectRegex              string
 	mergeInsecureSkipIdentityCheck bool
+	mergePublicKeys                []string
+	mergeInsecureSkipTlog          bool
 )
 
 func init() {
@@ -50,6 +54,10 @@ func init() {
 		"required subject pattern (regex) for source attestations")
 	mergeCmd.Flags().BoolVar(&mergeInsecureSkipIdentityCheck, "insecure-skip-identity-check", false,
 		"INSECURE: accept attestations from any signer (requires explicit opt-in)")
+	mergeCmd.Flags().StringArrayVar(&mergePublicKeys, "public-key", nil,
+		"PEM public key a source pack was signed with instead of a certificate (repeatable)")
+	mergeCmd.Flags().BoolVar(&mergeInsecureSkipTlog, "insecure-skip-tlog", false,
+		"INSECURE: accept key signatures not recorded in the transparency log (signed with --no-tlog); requires --public-key")
 
 	// Note: --stream is required but we handle it interactively in runMerge
 }
@@ -64,11 +72,16 @@ Each source pack's artifacts are included with paths prefixed by the source
 pack's stream to avoid collisions. The merged pack includes provenance
 metadata documenting which packs were combined.
 
-When --include-attestations is used, source pack attestations are embedded
-with cryptographic validation (signature + subject matching). Signer identity
-is not verified during merge since the merge operator is untrusted from the
-receiver's perspective. Receivers should verify embedded attestations with
-their own identity policy:
+With --include-attestations, merge embeds each source pack's attestations
+after checking them. Each signature must verify, cover its pack's digest,
+and come from a signer you name: --issuer, --subject or --subject-regex for
+a certificate, or --public-key for a key. Add --insecure-skip-tlog for key
+signatures made with --no-tlog. --insecure-skip-identity-check accepts any
+signer, and --insecure-skip-attestation-verify embeds attestations without
+checking them. These flags and --trust-root need --include-attestations.
+
+A receiver may not trust whoever ran the merge, so it should check the
+embedded attestations with its own policy:
 
   epack verify merged.epack --issuer https://accounts.google.com \
                            --subject user@example.com
@@ -80,8 +93,14 @@ Examples:
   # Merge two packs
   epack merge combined.epack pack1.epack pack2.epack --stream myorg/combined
 
-  # Merge with attestation preservation (verified by default)
-  epack merge combined.epack pack1.epack pack2.epack --stream myorg/combined --include-attestations
+  # Merge with attestations, checking who signed them
+  epack merge combined.epack pack1.epack pack2.epack --stream myorg/combined --include-attestations --issuer https://accounts.google.com --subject user@example.com
+
+  # Merge with attestations from packs signed with a key
+  epack merge combined.epack pack1.epack pack2.epack --stream myorg/combined --include-attestations --public-key key.pub
+
+  # INSECURE: Accept key signatures made with --no-tlog
+  epack merge combined.epack pack1.epack pack2.epack --stream myorg/combined --include-attestations --public-key key.pub --insecure-skip-tlog
 
   # Merge multiple packs using glob
   epack merge combined.epack ./packs/*.epack --stream myorg/all
@@ -155,14 +174,25 @@ func runMerge(cmd *cobra.Command, args []string) error {
 	}
 
 	if err := merge.Merge(ctx, sources, outputPath, opts); err != nil {
-		return exitError("failed to merge packs: %v", err)
+		return &errors.Error{
+			Code:    errors.InvalidInput,
+			Exit:    ExitFailure,
+			Message: "failed to merge packs",
+			Hint:    mergeVerifyHint(err),
+			Cause:   err,
+		}
 	}
 
 	return printMergeResult(out, outputPath, stream, sources)
 }
 
 func validateMergeFlags() error {
-	hasUnsafeOverrides := mergeInsecureSkipAttestationVerify || mergeInsecureSkipIdentityCheck
+	// Refused first, so an insecure flag that would do nothing never trips
+	// strict production mode or reaches the audit log.
+	if err := mergeFlagCombinationError(); err != nil {
+		return err
+	}
+	hasUnsafeOverrides := mergeInsecureSkipAttestationVerify || mergeInsecureSkipIdentityCheck || mergeInsecureSkipTlog
 	if err := securitypolicy.EnforceStrictProduction("merge_cli", hasUnsafeOverrides); err != nil {
 		return err
 	}
@@ -175,10 +205,56 @@ func validateMergeFlags() error {
 			Attrs: map[string]string{
 				"skip_attestation_verify": fmt.Sprintf("%t", mergeInsecureSkipAttestationVerify),
 				"skip_identity_check":     fmt.Sprintf("%t", mergeInsecureSkipIdentityCheck),
+				"skip_tlog":               fmt.Sprintf("%t", mergeInsecureSkipTlog),
 			},
 		})
 	}
 	return nil
+}
+
+// mergeFlagCombinationError refuses the attestation check flags where
+// merge would ignore them.
+func mergeFlagCombinationError() error {
+	checkFlags := mergeAttestationCheckFlags()
+	if !mergeIncludeAttestations {
+		if mergeInsecureSkipAttestationVerify {
+			checkFlags = append(checkFlags, "--insecure-skip-attestation-verify")
+		}
+		if len(checkFlags) > 0 {
+			return exitError("%s requires --include-attestations: merge checks source signatures only when it embeds them", checkFlags[0])
+		}
+		return nil
+	}
+	if mergeInsecureSkipAttestationVerify && len(checkFlags) > 0 {
+		return exitError("cannot combine --insecure-skip-attestation-verify with %s: no signature is checked, so %s has no effect", checkFlags[0], checkFlags[0])
+	}
+	if mergeInsecureSkipTlog && len(mergePublicKeys) == 0 {
+		return exitError("--insecure-skip-tlog requires --public-key: it applies only to key signatures")
+	}
+	return nil
+}
+
+// mergeAttestationCheckFlags names the flags set that configure the check
+// on source attestations.
+func mergeAttestationCheckFlags() []string {
+	var names []string
+	for _, f := range []struct {
+		set  bool
+		name string
+	}{
+		{mergeIssuer != "", "--issuer"},
+		{mergeSubject != "", "--subject"},
+		{mergeSubjectRegex != "", "--subject-regex"},
+		{len(mergePublicKeys) > 0, "--public-key"},
+		{mergeTrustRoot != "", "--trust-root"},
+		{mergeInsecureSkipIdentityCheck, "--insecure-skip-identity-check"},
+		{mergeInsecureSkipTlog, "--insecure-skip-tlog"},
+	} {
+		if f.set {
+			names = append(names, f.name)
+		}
+	}
+	return names
 }
 
 // packSummary contains summary information about a pack for dry-run output
@@ -357,10 +433,14 @@ func configureMergeVerifier(opts *merge.Options) error {
 	if !opts.VerifyAttestations {
 		return nil
 	}
-	hasIdentityPolicy := mergeIssuer != "" || mergeSubject != "" || mergeSubjectRegex != ""
-	if !hasIdentityPolicy && !mergeInsecureSkipIdentityCheck {
-		return exitError("--include-attestations requires identity policy (--issuer, --subject, --subject-regex) " +
+	hasSignerPolicy := mergeIssuer != "" || mergeSubject != "" || mergeSubjectRegex != "" || len(mergePublicKeys) > 0
+	if !hasSignerPolicy && !mergeInsecureSkipIdentityCheck {
+		return exitError("--include-attestations requires a signer policy (--issuer, --subject, --subject-regex or --public-key) " +
 			"or explicit --insecure-skip-identity-check to accept attestations from any signer")
+	}
+	publicKeys, err := loadVerifyPublicKeys(mergePublicKeys)
+	if err != nil {
+		return exitError("%v", err)
 	}
 
 	cfg := sigstore.VerifierConfig{
@@ -371,6 +451,8 @@ func configureMergeVerifier(opts *merge.Options) error {
 			SubjectRegexp: mergeSubjectRegex,
 		},
 		InsecureSkipIdentityCheck: mergeInsecureSkipIdentityCheck,
+		PublicKeys:                publicKeys,
+		InsecureSkipTlogForKeys:   mergeInsecureSkipTlog,
 	}
 	verifier, err := sigstore.NewVerifier(cfg)
 	if err != nil {
@@ -378,6 +460,22 @@ func configureMergeVerifier(opts *merge.Options) error {
 	}
 	opts.Verifier = verifier
 	return nil
+}
+
+// mergeVerifyHint names the merge flag for a source attestation that
+// failed its check. The messages come from pack/verify, which serves verify
+// as well and so names no flags.
+func mergeVerifyHint(err error) string {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "signed with a key, not a certificate"):
+		return "Pass the signer's public key with --public-key"
+	case strings.Contains(msg, "signed with a key and not recorded in a transparency log"):
+		return "Add --insecure-skip-tlog to accept key signatures made with --no-tlog"
+	case strings.Contains(msg, "identity policy required"):
+		return "Pass --issuer, --subject or --subject-regex to check certificate signatures"
+	}
+	return ""
 }
 
 func printMergeResult(out *output.Writer, outputPath, stream string, sources []merge.SourcePack) error {

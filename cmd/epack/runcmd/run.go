@@ -65,7 +65,8 @@ The stages, in order:
   3. Collect evidence into a pack; nothing unpinned runs
   4. Run the post-collect hook
   5. Run each configured tool on the pack
-  6. Sign the pack; keyless by default, which opens your browser outside CI
+  6. Sign the pack; keyless by default, which opens your browser unless
+     --yes is passed or the run is in CI (--browser opens it anyway)
   7. Push the pack to the remote
 
 When a stage fails, the failure is reported to the remote with a stable code
@@ -84,9 +85,9 @@ Examples:
 	cmd.Flags().StringVar(&runRemote, "remote", "", "with a name, the remote to fetch it from (default: the last one you signed in to); otherwise the remote to push to (default: the only one configured)")
 	cmd.Flags().StringVarP(&runOutput, "output", "o", "", "pack file to build (default: evidence.epack in the project)")
 	cmd.Flags().StringVar(&runKey, "key", "", "sign with a private key (PEM) instead of keyless signing")
-	cmd.Flags().BoolVar(&runBrowser, "browser", false, "sign in your browser even when this machine has a key from 'epack key create'")
+	cmd.Flags().BoolVar(&runBrowser, "browser", false, "sign in your browser even with --yes, in CI, or when this machine has a key from 'epack key create'")
 	cmd.Flags().StringVar(&runOIDCToken, "oidc-token", "", "OIDC token for keyless signing (or EPACK_OIDC_TOKEN env)")
-	cmd.Flags().BoolVarP(&runYes, "yes", "y", false, "skip prompts")
+	cmd.Flags().BoolVarP(&runYes, "yes", "y", false, "skip prompts, including signing in the browser unless --browser is passed")
 	cmd.Flags().BoolVar(&runForce, "force", false, "when fetching, replace files you have edited, or a folder cloned from another configuration")
 	cmd.Flags().BoolVar(&runCheck, "check", false,
 		"sign in, verify the lock, secrets, credentials, and publishers, report the result, and collect nothing (or set EPACK_CHECK=1)")
@@ -135,11 +136,16 @@ func runRun(cmd *cobra.Command, args []string) error {
 		ui.fail()
 		return cmdutil.HandleError(err)
 	}
+	signOpts := signOptions(signing.keyPath, inCI(out))
+	if err := requireSigner(signOpts, signing); err != nil {
+		ui.fail()
+		return err
+	}
 
 	opts := runnerOptions(out, ui, workDir)
 	opts.Remote = pushRemote
 	opts.PackPath = packPath(located.home)
-	opts.Sign = signOptions(signing.keyPath)
+	opts.Sign = signOpts
 	opts.Unsigned = signing.unsigned
 	opts.OnStage = ui.onStage
 	opts.OnNote = ui.onNote
@@ -189,7 +195,7 @@ func runCheckOnly(ctx context.Context, out *output.Writer, ui *stageUI, workDir,
 	opts := runnerOptions(out, ui, workDir)
 	opts.Remote = pushRemote
 	opts.Requirements = requirements
-	opts.Sign = signOptions(keyPath)
+	opts.Sign = signOptions(keyPath, inCI(out))
 	if remoteName != "" {
 		opts.RegisterKey = func(ctx context.Context, exec *remote.Executor, signer crypto.Signer, configRef string) (remote.SigningKey, bool, error) {
 			ui.stopSpinner()
@@ -472,12 +478,41 @@ func packPath(workDir string) string {
 	return filepath.Join(workDir, runOutput)
 }
 
-func signOptions(keyPath string) sign.SignPackOptions {
+// signOptions signs keyless in the browser only when nothing else can sign
+// and someone may be there to use it: without -y and outside CI, or when
+// --browser asks for it.
+func signOptions(keyPath string, ci bool) sign.SignPackOptions {
 	return sign.SignPackOptions{
 		KeyPath:     keyPath,
 		OIDCToken:   runOIDCToken,
-		Interactive: !usingExplicitOIDCToken() && !hasAmbientGitHubActionsOIDC(),
+		Interactive: (runBrowser || (!runYes && !ci)) && !usingExplicitOIDCToken() && !hasAmbientGitHubActionsOIDC(),
 	}
+}
+
+// requireSigner stops a run before its stages start when the pack could
+// only be signed in the browser and the browser is off. A browser sign-in
+// that nobody watches still finishes when a session is signed in, and
+// leaves a public Rekor entry that can't be removed.
+func requireSigner(opts sign.SignPackOptions, signing runSigning) error {
+	if signing.unsigned || opts.KeyPath != "" || opts.Interactive || usingExplicitOIDCToken() || hasAmbientGitHubActionsOIDC() {
+		return nil
+	}
+	reason, hint := "signing in the browser is off in CI", "Pass --key, --oidc-token or --browser"
+	if runYes {
+		reason, hint = "-y turns off signing in the browser", "Pass --key, --oidc-token or --browser, or run without -y"
+	}
+	return &epackerrors.Error{
+		Code:    epackerrors.InvalidInput,
+		Exit:    exitcode.General,
+		Message: "nothing can sign this pack: there is no key or OIDC token, and " + reason,
+		Hint:    hint,
+	}
+}
+
+// inCI is CI as the output writer reports it or as the rest of the run
+// detects it from the environment.
+func inCI(out *output.Writer) bool {
+	return out.IsCI() || secrets.InCI(os.Getenv)
 }
 
 func usingExplicitOIDCToken() bool {

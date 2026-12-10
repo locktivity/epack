@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/locktivity/epack/errors"
 	"github.com/locktivity/epack/internal/cli/output"
 	"github.com/locktivity/epack/internal/securityaudit"
 	"github.com/locktivity/epack/internal/securitypolicy"
@@ -17,6 +18,7 @@ var (
 	signOIDCToken                    string
 	signKey                          string
 	signYes                          bool
+	signBrowser                      bool
 	signDryRun                       bool
 	signNoTlog                       bool
 	signTSAURLs                      []string
@@ -28,7 +30,8 @@ func init() {
 
 	signCmd.Flags().StringVar(&signOIDCToken, "oidc-token", "", "OIDC token (or EPACK_OIDC_TOKEN env)")
 	signCmd.Flags().StringVar(&signKey, "key", "", "path to private key (PEM)")
-	signCmd.Flags().BoolVarP(&signYes, "yes", "y", false, "skip confirmation")
+	signCmd.Flags().BoolVarP(&signYes, "yes", "y", false, "skip confirmation, including signing in the browser unless --browser is passed")
+	signCmd.Flags().BoolVar(&signBrowser, "browser", false, "sign in your browser even with --yes or in CI")
 	signCmd.Flags().BoolVar(&signDryRun, "dry-run", false, "show what would be signed")
 	signCmd.Flags().BoolVar(&signNoTlog, "no-tlog", false, "skip transparency log (Rekor); signature not publicly recorded")
 	signCmd.Flags().StringSliceVar(&signTSAURLs, "tsa", nil, "timestamp authority URL(s) for RFC3161 timestamps (requires --insecure-allow-custom-endpoints)")
@@ -43,6 +46,7 @@ var signCmd = &cobra.Command{
 	Long: `Sign an evidence pack with Sigstore using keyless or key-based signing.
 
 By default, keyless signing opens a browser for OIDC authentication.
+With --yes, or in CI, it opens the browser only when --browser is passed.
 In GitHub Actions, ambient OIDC credentials are used automatically when available.
 In other CI/CD environments, use --oidc-token or EPACK_OIDC_TOKEN.
 
@@ -58,8 +62,8 @@ Examples:
   # Keyless signing (opens browser)
   epack sign evidence.epack
 
-  # Skip confirmation prompt
-  epack sign evidence.epack --yes
+  # Skip the confirmation prompt; keyless signing then needs --browser
+  epack sign evidence.epack --yes --browser
 
   # CI/CD with environment token
   EPACK_OIDC_TOKEN=$TOKEN epack sign evidence.epack
@@ -116,6 +120,9 @@ func runSign(cmd *cobra.Command, args []string) error {
 	if err := opts.Validate(); err != nil {
 		return exitError("%v", err)
 	}
+	if err := requireSignSigner(opts); err != nil {
+		return err
+	}
 
 	logSignMode(out, opts)
 
@@ -141,14 +148,37 @@ func runSign(cmd *cobra.Command, args []string) error {
 	return printSignResult(out, packPath)
 }
 
+// signOptionsFromFlags signs in the browser only when nothing else can sign
+// and someone may be there to use it: without --yes and outside CI, or when
+// --browser asks for it. A browser sign-in that nobody watches still finishes
+// when a session is signed in, and leaves a public Rekor entry.
 func signOptionsFromFlags() sign.SignPackOptions {
+	browser := signBrowser || (!signYes && !outputWriter().IsCI())
 	return sign.SignPackOptions{
 		KeyPath:                      signKey,
 		OIDCToken:                    signOIDCToken,
-		Interactive:                  !usingExplicitOIDCToken() && !hasAmbientGitHubActionsOIDC(),
+		Interactive:                  browser && !usingExplicitOIDCToken() && !hasAmbientGitHubActionsOIDC(),
 		SkipTlog:                     signNoTlog,
 		TSAURLs:                      signTSAURLs,
 		InsecureAllowCustomEndpoints: signInsecureAllowCustomEndpoints,
+	}
+}
+
+// requireSignSigner fails before any signer is prepared when the browser was
+// the only way left to sign and it is off.
+func requireSignSigner(opts sign.SignPackOptions) error {
+	if opts.KeyPath != "" || opts.Interactive || usingExplicitOIDCToken() || hasAmbientGitHubActionsOIDC() {
+		return nil
+	}
+	reason, hint := "signing in the browser is off in CI", "Pass --key, --oidc-token or --browser"
+	if signYes {
+		reason, hint = "--yes turns off signing in the browser", "Pass --key, --oidc-token or --browser, or run without --yes"
+	}
+	return &errors.Error{
+		Code:    errors.InvalidInput,
+		Exit:    ExitFailure,
+		Message: "nothing can sign this pack: there is no key or OIDC token, and " + reason,
+		Hint:    hint,
 	}
 }
 

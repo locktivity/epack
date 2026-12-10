@@ -2,6 +2,7 @@
 package sigstore
 
 import (
+	"crypto"
 	"fmt"
 	"os"
 	"regexp"
@@ -37,6 +38,14 @@ type VerifierConfig struct {
 
 	// InsecureSkipIdentityCheck allows any valid signature without identity verification.
 	InsecureSkipIdentityCheck bool
+
+	// PublicKeys are keys a signer may have used instead of a certificate.
+	// The key that verifies names the signer.
+	PublicKeys []crypto.PublicKey
+
+	// InsecureSkipTlogForKeys accepts key signatures that were not recorded
+	// in a transparency log. Certificate signatures still need their entry.
+	InsecureSkipTlogForKeys bool
 }
 
 // BuildVerifierOptions builds verify.Option slice from configuration.
@@ -63,6 +72,12 @@ func BuildVerifierOptions(cfg VerifierConfig) ([]verify.Option, error) {
 	}
 	if !cfg.Identity.HasPolicy() && cfg.InsecureSkipIdentityCheck {
 		opts = append(opts, verify.WithInsecureSkipIdentityCheckForTesting())
+	}
+	if len(cfg.PublicKeys) > 0 {
+		opts = append(opts, verify.WithPublicKeys(cfg.PublicKeys...))
+	}
+	if cfg.InsecureSkipTlogForKeys {
+		opts = append(opts, verify.WithInsecureSkipTlogForKeys())
 	}
 	return opts, nil
 }

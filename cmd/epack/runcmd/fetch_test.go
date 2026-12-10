@@ -131,6 +131,9 @@ func newFetchHarness(t *testing.T) *fetchHarness {
 		"EPACK_CHECK":                          "",
 		"SENTRY_AUTH_TOKEN":                    "",
 		"CI":                                   "true",
+		// The GitLab job hands the run its Sigstore ID token; the workflow
+		// below never signs.
+		"EPACK_OIDC_TOKEN": "sigstore-id-token",
 	} {
 		t.Setenv(name, value)
 	}
