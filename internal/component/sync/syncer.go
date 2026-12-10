@@ -653,7 +653,7 @@ func (s *Syncer) syncSourceComponent(ctx context.Context, name string, accessor 
 		Platform: platform,
 	}
 
-	alreadyVerified, err := verifyExistingInstall(kind, name, installPath, installDir, platformEntry.Digest, opts.Secure.strict())
+	alreadyVerified, err := verifyExistingInstall(kind, name, installPath, installDir, platformEntry.Digest, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -699,18 +699,27 @@ func computeInstallPaths(baseDir string, accessor componentAccessor, name, versi
 	return installPath, filepath.Dir(installPath), nil
 }
 
-func verifyExistingInstall(kind, name, installPath, installDir, digest string, strict bool) (bool, error) {
+func verifyExistingInstall(kind, name, installPath, installDir, digest string, opts SyncOpts) (bool, error) {
 	if _, err := os.Stat(installPath); err != nil {
 		return false, nil
 	}
-	if err := VerifyDigest(installPath, digest); err == nil {
-		ClearInsecureMarker(installDir)
+	if err := VerifyDigest(installPath, digest); err != nil {
+		if opts.Secure.strict() {
+			return false, errors.WithHint(errors.DigestMismatch, exitcode.DigestMismatch,
+				fmt.Sprintf("%s %q digest mismatch (expected %s)", kind, name, digest),
+				"Remove the modified binary, then run 'epack sync' to reinstall from the lock", nil)
+		}
+		return false, nil
+	}
+	if !HasInsecureMarker(installDir) || opts.Unsafe.SkipVerify || opts.Unsafe.TrustOnFirst {
 		return true, nil
 	}
-	if strict {
-		return false, errors.WithHint(errors.DigestMismatch, exitcode.DigestMismatch,
-			fmt.Sprintf("%s %q digest mismatch (expected %s)", kind, name, digest),
-			"Remove the modified binary, then run 'epack sync' to reinstall from the lock", nil)
+	// The insecure install already checked this digest, so only a fresh
+	// Sigstore check on reinstall may clear the marker.
+	if opts.Secure.Frozen {
+		return false, errors.WithHint(errors.InsecureInstall, exitcode.General,
+			fmt.Sprintf("%s %q was installed with --insecure-skip-verify", kind, name),
+			"Run 'epack sync' without --insecure-skip-verify", nil)
 	}
 	return false, nil
 }

@@ -105,13 +105,18 @@ func VerifiedBinaryFD(binaryPath, expectedDigest string) (execPath string, clean
 		return "", nil, err
 	}
 	defer func() { _ = srcFile.Close() }()
-	tmpDir, cleanup, err := SecureTempDir("epack-exec-*")
+	tmpDir, removeDir, err := SecureTempDir("epack-exec-*")
 	if err != nil {
 		return "", nil, err
 	}
+	// RemoveAll can't unlink the copy once the directory is sealed read-only.
+	unsealAndRemove := func() {
+		_ = os.Chmod(tmpDir, 0700)
+		removeDir()
+	}
 	defer func() {
-		if err != nil && cleanup != nil {
-			cleanup()
+		if err != nil {
+			unsealAndRemove()
 		}
 	}()
 
@@ -126,7 +131,7 @@ func VerifiedBinaryFD(binaryPath, expectedDigest string) (execPath string, clean
 	if err := os.Chmod(tmpDir, 0500); err != nil {
 		return "", nil, fmt.Errorf("sealing temp dir: %w", err)
 	}
-	return tmpPath, cleanup, nil
+	return tmpPath, unsealAndRemove, nil
 }
 
 func copyAndHashBinary(srcFile *os.File, tmpPath string) (*digest.Hasher, error) {
