@@ -56,6 +56,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `epack merge --help` describes the check merge does on source signatures,
   and its `--include-attestations` example passes `--issuer` and
   `--subject`. It used to say merge doesn't check signer identity
+- Error messages, and the gap details and warnings collectors record, show
+  file paths in full, including macOS and Windows temp folders and folders
+  such as `final3`. Redaction used to hide parts of them as possible
+  secrets, depending on the path's length and random folder names. Inside a
+  URL the rule is unchanged, and a long random token between slashes is
+  still hidden
+- Error messages and logs hide the password in any URL's userinfo, whatever
+  its length or scheme, as in `postgres://app:[REDACTED]@db`, and keep the
+  user name readable. A password under 40 characters used to stay visible,
+  and so did every password in a URL that wasn't http or https
 
 ## [0.14.1] - 2026-12-09
 

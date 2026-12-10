@@ -168,6 +168,7 @@ Output redaction is applied to error messages that may contain sensitive data:
 - Bearer tokens and JWT patterns
 - API keys and secrets in key=value format
 - URL query parameters (token, api_key, secret, password)
+- Passwords in a URL's userinfo, of any length and scheme
 - Long base64-encoded strings (excluding known safe patterns like SHA256 digests)
 
 Redaction is enabled by default and can be disabled with `--no-redact` for debugging.

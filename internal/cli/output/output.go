@@ -117,7 +117,7 @@ func (w *Writer) Notice(format string, args ...interface{}) {
 	}
 }
 
-// Error writes to stderr. File paths are redacted when redaction is enabled.
+// Error writes to stderr. Secrets in the message are redacted when redaction is enabled.
 func (w *Writer) Error(format string, args ...interface{}) {
 	msg := fmt.Sprintf(format, args...)
 	_, _ = fmt.Fprint(w.stderr, redact.Error(msg))
@@ -193,7 +193,7 @@ func (w *Writer) Success(format string, args ...interface{}) {
 	_, _ = fmt.Fprintln(w.stdout, w.palette.Green(msg))
 }
 
-// Warning prints a warning message. File paths are redacted when redaction is enabled.
+// Warning prints a warning message. Secrets in the message are redacted when redaction is enabled.
 func (w *Writer) Warning(format string, args ...interface{}) {
 	msg := fmt.Sprintf(format, args...)
 	msg = redact.Error(msg)
