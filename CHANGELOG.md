@@ -15,6 +15,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `epack sync --frozen` and `epack collect --frozen` refuse it until then.
   A plain `epack sync`, `epack collect` or `epack run` downloads it again,
   which needs network access and a signed release
+- `epack run -y` and `epack sign --yes`, and both in CI, sign in the
+  browser only with `--browser`. A script that relied on that sign-in now
+  stops before it collects or signs. Pass `--browser`, or sign with `--key`
+  or `--oidc-token`
+- `epack merge` refuses `--issuer`, `--subject`, `--subject-regex`,
+  `--public-key`, `--trust-root`, `--insecure-skip-identity-check`,
+  `--insecure-skip-tlog` and `--insecure-skip-attestation-verify` without
+  `--include-attestations`, and refuses the flags that configure the
+  signature check with `--insecure-skip-attestation-verify`. It used to
+  ignore them, though the insecure ones still tripped strict production mode
+  and wrote an insecure-bypass audit event
+
+### ENHANCEMENTS
+
+- `epack merge --include-attestations` takes `--public-key`, repeatable as
+  in `epack verify`, to check key-signed source packs, and
+  `--insecure-skip-tlog` to accept ones signed with `--no-tlog`. It used to
+  have no way to check key signatures, and its error asked for a public key
+  it couldn't take. Its errors now name the flag to add
 
 ### BUG FIXES
 
@@ -25,6 +44,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Collector, tool, utility and remote adapter runs remove the verified copy
   of the binary they ran. Each run, and each failed digest check, used to
   leave an `epack-exec-*` folder holding the copy in the temp folder
+- `epack run -y`, and `epack run` in CI, no longer start signing in the
+  browser unless `--browser` is passed. With no key, OIDC token or GitHub
+  Actions OIDC, the run stops before it collects and says to pass `--key`,
+  `--oidc-token` or `--browser`, or to run without `-y`. It used to open the
+  browser, which could finish signing unattended and publish the signer's
+  identity to the public Rekor log
+- `epack sign --yes`, and `epack sign` in CI, do the same, and take
+  `--browser` to sign in the browser anyway. A dry run reports the same
+  error, so it no longer says it would sign keyless when the real run can't
+- `epack merge --help` describes the check merge does on source signatures,
+  and its `--include-attestations` example passes `--issuer` and
+  `--subject`. It used to say merge doesn't check signer identity
 
 ## [0.14.1] - 2026-12-09
 

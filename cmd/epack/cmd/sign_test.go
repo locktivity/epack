@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/locktivity/epack/internal/cli/output"
 	"github.com/locktivity/epack/sign"
 )
 
@@ -282,9 +284,10 @@ func TestSignOptionsFromFlags_UsesAmbientGitHubActionsOIDC(t *testing.T) {
 }
 
 func TestSignOptionsFromFlags_UsesInteractiveOIDCWithoutAmbientCredentials(t *testing.T) {
-	originalOIDCToken := signOIDCToken
-	defer func() { signOIDCToken = originalOIDCToken }()
+	originalOIDCToken, originalOut := signOIDCToken, out
+	defer func() { signOIDCToken, out = originalOIDCToken, originalOut }()
 	signOIDCToken = ""
+	out = output.New(&bytes.Buffer{}, &bytes.Buffer{}, output.Options{})
 
 	t.Setenv("EPACK_OIDC_TOKEN", "")
 	t.Setenv("GITHUB_ACTIONS", "")

@@ -33,11 +33,14 @@ func TestValidateMergeFlags_StrictProductionBlocksInsecure(t *testing.T) {
 
 	origSkipAttest := mergeInsecureSkipAttestationVerify
 	origSkipIdentity := mergeInsecureSkipIdentityCheck
+	origInclude := mergeIncludeAttestations
 	t.Cleanup(func() {
 		mergeInsecureSkipAttestationVerify = origSkipAttest
 		mergeInsecureSkipIdentityCheck = origSkipIdentity
+		mergeIncludeAttestations = origInclude
 	})
 
+	mergeIncludeAttestations = true
 	mergeInsecureSkipAttestationVerify = true
 	mergeInsecureSkipIdentityCheck = false
 	err := validateMergeFlags()
@@ -54,15 +57,18 @@ func TestValidateMergeFlags_EmitsInsecureBypassWhenAllowed(t *testing.T) {
 
 	origSkipAttest := mergeInsecureSkipAttestationVerify
 	origSkipIdentity := mergeInsecureSkipIdentityCheck
+	origInclude := mergeIncludeAttestations
 	t.Cleanup(func() {
 		mergeInsecureSkipAttestationVerify = origSkipAttest
 		mergeInsecureSkipIdentityCheck = origSkipIdentity
+		mergeIncludeAttestations = origInclude
 		securityaudit.SetSink(nil)
 	})
 
 	sink := &testAuditSink{}
 	securityaudit.SetSink(sink)
 
+	mergeIncludeAttestations = true
 	mergeInsecureSkipAttestationVerify = true
 	mergeInsecureSkipIdentityCheck = false
 	if err := validateMergeFlags(); err != nil {
@@ -183,10 +189,12 @@ func TestInsecureCLIFlagsEmitAuditEvent_Matrix(t *testing.T) {
 			name:      "merge",
 			component: "merge",
 			setFlags: func() {
+				mergeIncludeAttestations = true
 				mergeInsecureSkipAttestationVerify = true
 				mergeInsecureSkipIdentityCheck = false
 			},
 			reset: func() {
+				mergeIncludeAttestations = false
 				mergeInsecureSkipAttestationVerify = false
 				mergeInsecureSkipIdentityCheck = false
 			},
