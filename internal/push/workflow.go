@@ -5,6 +5,7 @@ import (
 	"crypto/md5"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -102,6 +103,10 @@ type Options struct {
 	// the progress events that run sent.
 	RunID string
 }
+
+// ErrMalformedPack is wrapped into the error for a pack that can't be opened
+// or fails its integrity check.
+var ErrMalformedPack = errors.New("pack verification failed")
 
 // Result contains the result of a push operation.
 type Result struct {
@@ -244,11 +249,11 @@ func maybeSyncPushRuns(
 	result.SyncedRuns = syncedRuns
 	result.FailedRuns = failedRuns
 	result.FailedOutputs = failedOutputs
-	step("Syncing runs", false)
-	if syncErr == nil || !remoteCfg.Runs.RequireSuccess {
-		return nil
+	if syncErr != nil && remoteCfg.Runs.RequireSuccess {
+		return fmt.Errorf("run sync failed (require_success=true): %w", syncErr)
 	}
-	return fmt.Errorf("run sync failed (require_success=true): %w", syncErr)
+	step("Syncing runs", false)
+	return nil
 }
 
 func newPushStepEmitter(cb StepCallback) StepCallback {
@@ -262,7 +267,6 @@ func newPushStepEmitter(cb StepCallback) StepCallback {
 // verifyPushPack verifies pack integrity and returns the pack data needed by the push workflow.
 func verifyPushPack(packPath string, step StepCallback) (verifiedPack, error) {
 	step("Verifying pack integrity", true)
-	defer step("Verifying pack integrity", false)
 
 	absPackPath, err := filepath.Abs(packPath)
 	if err != nil {
@@ -270,12 +274,12 @@ func verifyPushPack(packPath string, step StepCallback) (verifiedPack, error) {
 	}
 	p, err := pack.Open(absPackPath)
 	if err != nil {
-		return verifiedPack{}, fmt.Errorf("opening pack: %w", err)
+		return verifiedPack{}, fmt.Errorf("%w: opening pack: %w", ErrMalformedPack, err)
 	}
 	defer func() { _ = p.Close() }()
 
 	if err := p.VerifyIntegrity(); err != nil {
-		return verifiedPack{}, fmt.Errorf("pack verification failed: %w", err)
+		return verifiedPack{}, fmt.Errorf("%w: %w", ErrMalformedPack, err)
 	}
 	packInfo, err := os.Stat(absPackPath)
 	if err != nil {
@@ -288,6 +292,7 @@ func verifyPushPack(packPath string, step StepCallback) (verifiedPack, error) {
 	}
 
 	manifest := p.Manifest()
+	step("Verifying pack integrity", false)
 	return verifiedPack{
 		PackInfo: remote.PackInfo{
 			Path:           absPackPath,
@@ -320,7 +325,6 @@ func computePackFileMetadata(path string) (fileDigest, checksum string, err erro
 
 func loadPushRemoteConfig(opts Options, step StepCallback) (string, *config.JobConfig, *config.RemoteConfig, error) {
 	step("Loading remote configuration", true)
-	defer step("Loading remote configuration", false)
 
 	projectRoot, err := project.FindRoot("")
 	if err != nil {
@@ -334,13 +338,13 @@ func loadPushRemoteConfig(opts Options, step StepCallback) (string, *config.JobC
 	if err != nil {
 		return "", nil, nil, err
 	}
+	step("Loading remote configuration", false)
 	return projectRoot, cfg, remoteCfg, nil
 }
 
 func preparePushAdapter(ctx context.Context, opts Options, step StepCallback, stderr io.Writer, projectRoot string, cfg *config.JobConfig, remoteCfg *config.RemoteConfig) (*remote.Executor, *remote.Capabilities, error) {
 	step("Resolving adapter", true)
-	defer step("Resolving adapter", false)
-	return remote.PrepareAdapterExecutor(
+	exec, caps, err := remote.PrepareAdapterExecutor(
 		ctx, projectRoot, opts.Remote, cfg, remoteCfg,
 		remote.AdapterExecutorOptions{
 			PromptInstall: opts.PromptInstallAdapter,
@@ -357,6 +361,11 @@ func preparePushAdapter(ctx context.Context, opts Options, step StepCallback, st
 			},
 		},
 	)
+	if err != nil {
+		return nil, nil, err
+	}
+	step("Resolving adapter", false)
+	return exec, caps, nil
 }
 
 func buildPushTarget(remoteCfg *config.RemoteConfig, opts Options, manifestStream string) remote.TargetConfig {
@@ -413,7 +422,6 @@ func buildPushLockProvenance(projectRoot string) (*lockprovenance.Provenance, er
 
 func runPushPrepare(ctx context.Context, exec *remote.Executor, remoteName string, target remote.TargetConfig, pack verifiedPack, releaseInfo remote.ReleaseInfo, step StepCallback) (*remote.PrepareResponse, error) {
 	step("Preparing upload", true)
-	defer step("Preparing upload", false)
 
 	prepResp, err := exec.Prepare(ctx, &remote.PrepareRequest{
 		Remote:  remoteName,
@@ -424,6 +432,7 @@ func runPushPrepare(ctx context.Context, exec *remote.Executor, remoteName strin
 	if err != nil {
 		return nil, fmt.Errorf("push.prepare failed: %w", err)
 	}
+	step("Preparing upload", false)
 	return prepResp, nil
 }
 
@@ -432,16 +441,15 @@ func maybeRunPushUpload(ctx context.Context, absPackPath string, upload remote.U
 		return nil
 	}
 	step("Uploading pack", true)
-	defer step("Uploading pack", false)
 	if err := uploadPackWithProgress(ctx, absPackPath, upload, transport, onProgress); err != nil {
 		return fmt.Errorf("upload failed: %w", err)
 	}
+	step("Uploading pack", false)
 	return nil
 }
 
 func runPushFinalize(ctx context.Context, exec *remote.Executor, remoteName string, target remote.TargetConfig, pack verifiedPack, releaseInfo remote.ReleaseInfo, finalizeToken string, step StepCallback) (*remote.FinalizeResponse, error) {
 	step("Finalizing release", true)
-	defer step("Finalizing release", false)
 	finalResp, err := exec.Finalize(ctx, &remote.FinalizeRequest{
 		Remote:        remoteName,
 		Target:        target,
@@ -452,6 +460,7 @@ func runPushFinalize(ctx context.Context, exec *remote.Executor, remoteName stri
 	if err != nil {
 		return nil, fmt.Errorf("push.finalize failed: %w", err)
 	}
+	step("Finalizing release", false)
 	return finalResp, nil
 }
 

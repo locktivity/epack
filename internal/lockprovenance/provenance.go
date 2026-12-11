@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -28,6 +29,9 @@ const (
 	OutcomeSuccess = "success"
 	OutcomeFailure = "failure"
 )
+
+// TriggerKinds are the trigger kinds a report accepts.
+var TriggerKinds = []string{TriggerBootstrap, TriggerRefresh, TriggerFrozenCheck, TriggerCheck}
 
 type Options struct {
 	ProjectRoot    string
@@ -168,12 +172,10 @@ func normalizeOptions(opts Options) Options {
 }
 
 func validateTrigger(trigger string) error {
-	switch trigger {
-	case TriggerBootstrap, TriggerRefresh, TriggerFrozenCheck, TriggerCheck:
+	if slices.Contains(TriggerKinds, trigger) {
 		return nil
-	default:
-		return fmt.Errorf("invalid trigger kind %q", trigger)
 	}
+	return fmt.Errorf("invalid trigger kind %q", trigger)
 }
 
 func validateOutcome(opts Options) error {

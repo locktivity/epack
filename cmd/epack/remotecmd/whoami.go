@@ -208,7 +208,7 @@ func runWhoami(cmd *cobra.Command, args []string) error {
 		} else {
 			out.Print("%s Not authenticated to %s\n", p.Yellow("○"), p.Bold(info.Remote))
 			out.Print("\nTo authenticate, run:\n")
-			out.Print("  epack push %s <pack.epack>\n", info.Remote)
+			out.Print("  epack remote login %s\n", info.Remote)
 		}
 		return nil
 	}
@@ -216,6 +216,7 @@ func runWhoami(cmd *cobra.Command, args []string) error {
 	// Multiple remotes
 	out.Print("%s\n\n", p.Bold("Authentication Status"))
 
+	var signedOut []string
 	for _, info := range identities {
 		if info.Error != "" {
 			out.Print("%s %s: %s\n", p.Red("✗"), p.Bold(info.Remote), info.Error)
@@ -233,7 +234,16 @@ func runWhoami(cmd *cobra.Command, args []string) error {
 			}
 		} else {
 			out.Print("%s %s: not authenticated\n", p.Yellow("○"), p.Bold(info.Remote))
+			signedOut = append(signedOut, info.Remote)
 		}
+	}
+
+	if len(signedOut) > 0 {
+		name := "<remote>"
+		if len(signedOut) == 1 {
+			name = signedOut[0]
+		}
+		out.Print("\nTo authenticate, run: epack remote login %s\n", name)
 	}
 
 	return nil

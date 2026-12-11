@@ -3,6 +3,7 @@
 package remotecmd
 
 import (
+	stderrors "errors"
 	"fmt"
 	"io"
 	"os"
@@ -47,7 +48,7 @@ Run records are automatically synced after push unless --no-runs is set.
 
 Exit codes:
   0  Pack pushed successfully
-  1  Push failed (authentication error, network error, etc.)
+  1  Push failed (pack not found, authentication error, network error, etc.)
   2  Pack malformed/cannot open
 
 Examples:
@@ -139,7 +140,7 @@ func runPush(cmd *cobra.Command, args []string) error {
 	}
 
 	startTime := time.Now()
-	ui := newCommandUI(out, "Uploading", "Upload failed", "Push failed")
+	ui := newCommandUI(out, "Uploading", "Upload failed")
 
 	opts := push.Options{
 		Secure: struct{ Frozen bool }{
@@ -168,6 +169,9 @@ func runPush(cmd *cobra.Command, args []string) error {
 	result, err := push.Push(ctx, opts)
 	if err != nil {
 		ui.fail()
+		if stderrors.Is(err, push.ErrMalformedPack) {
+			return exitErrorWithCode(ExitMalformedPack, "push failed: %v", err)
+		}
 		return exitError("push failed: %v", err)
 	}
 
@@ -290,6 +294,9 @@ func runPushDryRun(remoteName, packPath string, packSize int64, out *output.Writ
 		return exitErrorWithCode(ExitMalformedPack, "failed to open pack: %v", err)
 	}
 	defer func() { _ = p.Close() }()
+	if err := p.VerifyIntegrity(); err != nil {
+		return exitErrorWithCode(ExitMalformedPack, "pack verification failed: %v", err)
+	}
 
 	manifest := p.Manifest()
 
@@ -406,16 +413,9 @@ func runPushDryRun(remoteName, packPath string, packSize int64, out *output.Writ
 
 // runPushDetached spawns a background push process and returns immediately.
 func runPushDetached(cmd *cobra.Command, args []string, out *output.Writer) error {
-	// Build flags for detached execution (without --detach to avoid infinite loop)
-	flags := detach.BuildPushFlags(
-		pushEnv,
-		pushWorkspace,
-		pushNotes,
-		pushLabels,
-		pushRunsPaths,
-		pushNoRuns,
-		pushYes,
-	)
+	// The background push gets the flags given here, plus --yes and --ci
+	// since nobody is there to answer a prompt or watch a spinner.
+	flags := append(detach.ForwardFlags(cmd.Flags()), "--yes", "--ci")
 
 	// Spawn background process
 	result, err := detach.Spawn(detach.Options{

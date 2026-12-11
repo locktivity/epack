@@ -262,9 +262,6 @@ type RemoteConfig struct {
 	// Auth configures authentication preferences.
 	Auth RemoteAuth `yaml:"auth,omitempty"`
 
-	// Verify configures pre-push verification.
-	Verify RemoteVerify `yaml:"verify,omitempty"`
-
 	// Release configures default release metadata.
 	Release RemoteRelease `yaml:"release,omitempty"`
 
@@ -332,15 +329,6 @@ type RemoteAuthAPIKey struct {
 	// Env is the environment variable containing the API key.
 	// epack never stores the key; the adapter reads the env var.
 	Env string `yaml:"env,omitempty"`
-}
-
-// RemoteVerify configures pre-push verification.
-type RemoteVerify struct {
-	// Pack enables pack verification before upload.
-	Pack bool `yaml:"pack,omitempty"`
-
-	// Strict fails on warnings (not just errors).
-	Strict bool `yaml:"strict,omitempty"`
 }
 
 // RemoteRelease configures default release metadata.
