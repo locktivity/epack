@@ -185,6 +185,9 @@ func ensureUtilityInstallDir(installDir string) error {
 	if err != nil {
 		return err
 	}
+	if err := EnsureBinDir(); err != nil {
+		return fmt.Errorf("creating install directory: %w", err)
+	}
 	if err := safefile.MkdirAll(binDir, installDir); err != nil {
 		return fmt.Errorf("creating install directory: %w", err)
 	}

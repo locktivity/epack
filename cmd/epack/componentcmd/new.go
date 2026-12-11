@@ -29,7 +29,7 @@ This command scaffolds a complete project structure with:
   - sample.epack     Demo pack to explore (verify, inspect, list)
   - packs/          Output directory for generated packs
   - README.md       Quick reference
-  - .gitignore      Ignores runtime .epack state while tracking .epack/hooks/ and generated packs
+  - .gitignore      Ignores runtime .epack state, generated packs and run folders; keeps .epack/hooks/ and packs/.gitkeep
 
 The stream name is automatically inferred from your git remote,
 or uses a placeholder that you can edit in epack.yaml.
@@ -43,7 +43,7 @@ Examples:
 
 After creation:
   cd my-pipeline
-  epack verify sample.epack      # Check cryptographic signature
+  epack verify sample.epack      # Check digests (the sample is unsigned)
   epack inspect sample.epack     # See metadata and sources
   vim epack.yaml                # Configure your collectors
   epack collect                 # Run collection`,
@@ -64,7 +64,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 
 	// Special case: "epack new ." delegates to init
 	if projectName == "." {
-		return runInitInPlace(cmd, initSkipSample, initForce)
+		return runInitInPlace(cmd, newSkipSample, newForce, newSkipGit)
 	}
 
 	// Validate project name
@@ -164,7 +164,7 @@ func printNewSuccess(out *output.Writer, projectName string, result *ScaffoldRes
 	out.Print("  cd %s\n", projectName)
 
 	if hasSample {
-		out.Print("  epack verify %s        %s\n", samplePackFile, p.Dim("# Check cryptographic signature"))
+		out.Print("  epack verify %s        %s\n", samplePackFile, p.Dim("# Check digests (the sample is unsigned)"))
 		out.Print("  epack inspect %s       %s\n", samplePackFile, p.Dim("# See metadata and sources"))
 		out.Print("  epack list artifacts %s  %s\n", samplePackFile, p.Dim("# View collected evidence"))
 		out.Print("\n")

@@ -3,8 +3,9 @@
 package utilitycmd
 
 import (
+	"encoding/json"
 	"fmt"
-	"os"
+	"io"
 	"sort"
 	"text/tabwriter"
 
@@ -34,13 +35,6 @@ EXAMPLES
 				return fmt.Errorf("loading utilities lock: %w", err)
 			}
 
-			if len(lf.Utilities) == 0 {
-				fmt.Println("No utilities installed.")
-				fmt.Println("")
-				fmt.Println("Install with: epack utility install <name> <source>")
-				return nil
-			}
-
 			// Sort utility names
 			names := make([]string, 0, len(lf.Utilities))
 			for name := range lf.Utilities {
@@ -48,12 +42,20 @@ EXAMPLES
 			}
 			sort.Strings(names)
 
+			stdout := cmd.OutOrStdout()
 			if jsonOutput {
-				return printUtilitiesJSON(lf, names)
+				return printUtilitiesJSON(stdout, lf, names)
+			}
+
+			if len(names) == 0 {
+				_, _ = fmt.Fprintln(stdout, "No utilities installed.")
+				_, _ = fmt.Fprintln(stdout)
+				_, _ = fmt.Fprintln(stdout, "Install with: epack utility install <name>")
+				return nil
 			}
 
 			// Table output
-			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+			w := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 			_, _ = fmt.Fprintln(w, "NAME\tVERSION\tSOURCE\tVERIFIED")
 
 			for _, name := range names {
@@ -74,21 +76,25 @@ EXAMPLES
 	return cmd
 }
 
-func printUtilitiesJSON(lf *userconfig.UtilitiesLock, names []string) error {
-	// For now, just print a simple JSON format
-	fmt.Println("{")
-	fmt.Println("  \"utilities\": [")
-	for i, name := range names {
+type utilityJSON struct {
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Source   string `json:"source"`
+	Verified bool   `json:"verified"`
+}
+
+func printUtilitiesJSON(w io.Writer, lf *userconfig.UtilitiesLock, names []string) error {
+	utilities := make([]utilityJSON, 0, len(names))
+	for _, name := range names {
 		util := lf.Utilities[name]
-		verified := util.Verification != nil && util.Verification.Status == "verified"
-		comma := ","
-		if i == len(names)-1 {
-			comma = ""
-		}
-		fmt.Printf("    {\"name\": %q, \"version\": %q, \"source\": %q, \"verified\": %v}%s\n",
-			name, util.Version, util.Source, verified, comma)
+		utilities = append(utilities, utilityJSON{
+			Name:     name,
+			Version:  util.Version,
+			Source:   util.Source,
+			Verified: util.Verification != nil && util.Verification.Status == "verified",
+		})
 	}
-	fmt.Println("  ]")
-	fmt.Println("}")
-	return nil
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(map[string]any{"utilities": utilities})
 }

@@ -32,17 +32,20 @@ func (s *runAuditSink) Snapshot() []securityaudit.Event {
 
 func TestValidateRunFlags(t *testing.T) {
 	origFrozen := runFrozen
+	origUnverified := runInsecureAllowUnverified
 	origUnpinned := runInsecureAllowUnpinned
 	t.Cleanup(func() {
 		runFrozen = origFrozen
+		runInsecureAllowUnverified = origUnverified
 		runInsecureAllowUnpinned = origUnpinned
 	})
 
 	tests := []struct {
-		name      string
-		frozen    bool
-		unpinned  bool
-		shouldErr bool
+		name       string
+		frozen     bool
+		unverified bool
+		unpinned   bool
+		shouldErr  bool
 	}{
 		{
 			name:      "frozen with pinned adapters",
@@ -62,11 +65,23 @@ func TestValidateRunFlags(t *testing.T) {
 			unpinned:  true,
 			shouldErr: true,
 		},
+		{
+			name:       "non-frozen with unverified installs",
+			unverified: true,
+			shouldErr:  false,
+		},
+		{
+			name:       "frozen with unverified installs",
+			frozen:     true,
+			unverified: true,
+			shouldErr:  true,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			runFrozen = tt.frozen
+			runInsecureAllowUnverified = tt.unverified
 			runInsecureAllowUnpinned = tt.unpinned
 
 			err := validateRunFlags()

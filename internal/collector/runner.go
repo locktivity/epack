@@ -384,8 +384,9 @@ func (r *Runner) Run(ctx context.Context, cfg *config.JobConfig, opts RunOptions
 
 func validateRunPolicy(cfg *config.JobConfig, opts RunOptions) error {
 	if err := (securitypolicy.ExecutionPolicy{
-		Frozen:        opts.Secure.Frozen,
-		AllowUnpinned: opts.Unsafe.AllowUnpinned,
+		Frozen:          opts.Secure.Frozen,
+		AllowUnpinned:   opts.Unsafe.AllowUnpinned,
+		AllowUnverified: opts.Unsafe.AllowUnverifiedInstall,
 	}).Enforce(); err != nil {
 		return err
 	}
@@ -752,12 +753,12 @@ func validateCollectorDigestPolicy(name string, dinfo digestInfo, opts RunOption
 	if dinfo.IsSourceCollector && dinfo.MissingDigest && !opts.Unsafe.AllowUnverifiedSourceCollectors {
 		return errors.WithHint(errors.LockMissingPinnedArtifact, exitcode.MissingBinary,
 			fmt.Sprintf("collector %q missing digest in lockfile (verification required for source collectors)", name),
-			"Run 'epack collector lock' to compute and pin digests", nil)
+			"Run 'epack lock' to compute and pin digests", nil)
 	}
 	if opts.Secure.Frozen && dinfo.NeedsVerification && dinfo.Digest == "" {
 		return errors.WithHint(errors.LockMissingPinnedArtifact, exitcode.MissingBinary,
 			fmt.Sprintf("collector %q missing digest in lockfile (required in --frozen mode)", name),
-			"Run 'epack collector lock' to compute and pin digests", nil)
+			"Run 'epack lock' to compute and pin digests", nil)
 	}
 	if dinfo.IsSourceCollector && dinfo.MissingDigest && opts.Unsafe.AllowUnverifiedSourceCollectors {
 		securityaudit.Emit(securityaudit.Event{
@@ -788,19 +789,19 @@ func resolveCollectorExecPath(name, binaryPath string, cfg config.CollectorConfi
 			})
 			return "", nil, errors.WithHint(errors.DigestMismatch, exitcode.DigestMismatch,
 				fmt.Sprintf("verification failed for collector %q: %v (expected %s)", name, err, dinfo.Digest),
-				"Binary may have been modified. Run 'epack collector sync' to reinstall", nil)
+				"Binary may have been modified. Run 'epack sync' to reinstall", nil)
 		}
 		return execPath, cleanup, nil
 	}
 	if opts.Secure.Frozen {
 		return "", nil, errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 			fmt.Sprintf("collector %q not pinned in lockfile (required in --frozen mode)", name),
-			"Run 'epack collector lock' to pin all collectors", nil)
+			"Run 'epack lock' to pin all collectors", nil)
 	}
 	if cfg.Binary != "" && !opts.Unsafe.AllowUnpinned {
 		return "", nil, errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 			fmt.Sprintf("external collector %q is not pinned in lockfile", name),
-			"Run 'epack collector lock' to pin external collectors, or use --insecure-allow-unpinned", nil)
+			"Run 'epack lock' to pin external collectors, or use --insecure-allow-unpinned", nil)
 	}
 	if cfg.Binary != "" && opts.Unsafe.AllowUnpinned {
 		securityaudit.Emit(securityaudit.Event{
@@ -962,7 +963,7 @@ func (r *Runner) resolveBinaryPath(name string, cfg config.CollectorConfig, lf *
 	if !ok {
 		return "", errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 			fmt.Sprintf("collector %q not found in lockfile", name),
-			"Run 'epack collector lock && epack collector sync' first", nil)
+			"Run 'epack lock && epack sync' first", nil)
 	}
 
 	binaryPath, err := sync.InstallPath(r.BaseDir, componenttypes.KindCollector, name, locked.Version, name)
@@ -976,7 +977,7 @@ func (r *Runner) resolveBinaryPath(name string, cfg config.CollectorConfig, lf *
 	if _, err := os.Stat(binaryPath); os.IsNotExist(err) {
 		return "", errors.WithHint(errors.BinaryNotFound, exitcode.MissingBinary,
 			fmt.Sprintf("collector %q not installed", name),
-			"Run 'epack collector sync' to install collectors", nil)
+			"Run 'epack sync' to install collectors", nil)
 	}
 
 	return binaryPath, nil
@@ -997,7 +998,7 @@ func (r *Runner) loadLockfile(cfg *config.JobConfig, opts RunOptions) (*lockfile
 	if os.IsNotExist(err) {
 		if hasSource || opts.Secure.Frozen {
 			return nil, errors.WithHint(errors.LockfileInvalid, exitcode.LockInvalid,
-				"lockfile missing", "Run 'epack collector lock && epack collector sync' first", nil)
+				"lockfile missing", "Run 'epack lock && epack sync' first", nil)
 		}
 		// All binary collectors, no lockfile needed in non-frozen mode
 		return lockfile.New(), nil
@@ -1046,14 +1047,14 @@ func validateFrozenConfigCollector(name string, c config.CollectorConfig, lf *lo
 		if !ok {
 			return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 				fmt.Sprintf("config declares collector %q not found in lockfile", name),
-				"Run 'epack collector lock' to update the lockfile", nil)
+				"Run 'epack lock' to update the lockfile", nil)
 		}
 		if locked.Kind == "external" {
 			return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 				fmt.Sprintf("config declares %q as source-based but lockfile has it as external", name),
-				"Run 'epack collector lock' to update the lockfile", nil)
+				"Run 'epack lock' to update the lockfile", nil)
 		}
-		if err := sync.ValidateVersionSatisfaction("collector", name, c.Source, locked.Version, "epack collector lock"); err != nil {
+		if err := sync.ValidateVersionSatisfaction("collector", name, c.Source, locked.Version, "epack lock"); err != nil {
 			return err
 		}
 		return validateFrozenPlatformDigest(name, platform, locked.Platforms, false)
@@ -1063,12 +1064,12 @@ func validateFrozenConfigCollector(name string, c config.CollectorConfig, lf *lo
 		if !ok {
 			return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 				fmt.Sprintf("external collector %q not found in lockfile (required in --frozen mode)", name),
-				"Run 'epack collector lock' to pin external collectors", nil)
+				"Run 'epack lock' to pin external collectors", nil)
 		}
 		if locked.Kind != "external" {
 			return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 				fmt.Sprintf("config declares %q as external binary but lockfile has it as source-based", name),
-				"Run 'epack collector lock' to update the lockfile", nil)
+				"Run 'epack lock' to update the lockfile", nil)
 		}
 		return validateFrozenPlatformDigest(name, platform, locked.Platforms, true)
 	}
@@ -1081,21 +1082,21 @@ func validateFrozenPlatformDigest(name, platform string, platforms map[string]co
 		if external {
 			return errors.WithHint(errors.LockMissingPinnedArtifact, exitcode.MissingBinary,
 				fmt.Sprintf("external collector %q missing platform %s in lockfile (required in --frozen mode)", name, platform),
-				fmt.Sprintf("Run 'epack collector lock --platform %s' to pin external collectors", platform), nil)
+				fmt.Sprintf("Run 'epack lock --platform %s' to pin external collectors", platform), nil)
 		}
 		return errors.WithHint(errors.LockMissingPinnedArtifact, exitcode.MissingBinary,
 			fmt.Sprintf("collector %q missing platform %s in lockfile", name, platform),
-			fmt.Sprintf("Run 'epack collector lock --platform %s'", platform), nil)
+			fmt.Sprintf("Run 'epack lock --platform %s'", platform), nil)
 	}
 	if platformEntry.Digest == "" {
 		if external {
 			return errors.WithHint(errors.LockMissingPinnedArtifact, exitcode.MissingBinary,
 				fmt.Sprintf("external collector %q missing digest for platform %s (required in --frozen mode)", name, platform),
-				fmt.Sprintf("Run 'epack collector lock --platform %s' to compute digest", platform), nil)
+				fmt.Sprintf("Run 'epack lock --platform %s' to compute digest", platform), nil)
 		}
 		return errors.WithHint(errors.LockMissingPinnedArtifact, exitcode.MissingBinary,
 			fmt.Sprintf("collector %q missing digest for platform %s in lockfile", name, platform),
-			fmt.Sprintf("Run 'epack collector lock --platform %s' to compute digest", platform), nil)
+			fmt.Sprintf("Run 'epack lock --platform %s' to compute digest", platform), nil)
 	}
 	return nil
 }
@@ -1113,7 +1114,7 @@ func validateFrozenLockfileCollector(name string, locked lockfile.LockedCollecto
 	if cfgCollector.Source == "" {
 		return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 			fmt.Sprintf("lockfile has %q as source-based but config declares it as external", name),
-			"Run 'epack collector lock' to update the lockfile", nil)
+			"Run 'epack lock' to update the lockfile", nil)
 	}
 	return nil
 }

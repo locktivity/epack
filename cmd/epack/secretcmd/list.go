@@ -40,7 +40,7 @@ func runList(cmd *cobra.Command, all bool) error {
 		return cmdutil.HandleError(err)
 	}
 	if s.out.IsJSON() {
-		return s.out.JSON(map[string]any{"scope": s.scope.Key(), "configuration": s.scope.Label, "remote": s.scope.Remote, "secrets": entries})
+		return s.out.JSON(map[string]any{"scope": s.scope.Key(), "configuration": s.scope.Label, "remote": s.scope.Remote, "secrets": secretsJSON(entries)})
 	}
 	if len(entries) == 0 {
 		s.out.Print("No secrets stored for %s.\n", s.scope)
@@ -76,7 +76,7 @@ func listAll(cmd *cobra.Command) error {
 		return cmdutil.HandleError(err)
 	}
 	if out.IsJSON() {
-		return out.JSON(map[string]any{"scopes": scopes})
+		return out.JSON(map[string]any{"scopes": scopesJSON(scopes)})
 	}
 	if len(scopes) == 0 {
 		out.Print("No secrets stored on this machine.\n")
@@ -89,4 +89,56 @@ func listAll(cmd *cobra.Command) error {
 		}
 	}
 	return nil
+}
+
+// The JSON shapes of 'secret list' are a public contract, so they are kept
+// apart from the service's types.
+type secretJSON struct {
+	Name             string           `json:"name"`
+	Readers          []secrets.Reader `json:"readers"`
+	StoredAt         string           `json:"stored_at"`
+	ApprovedRevision int              `json:"approved_revision"`
+	NeedsApproval    bool             `json:"needs_approval"`
+	Reason           string           `json:"reason,omitempty"`
+}
+
+type scopeJSON struct {
+	Scope struct {
+		Remote        string `json:"remote"`
+		Configuration string `json:"configuration"`
+		Label         string `json:"label"`
+	} `json:"scope"`
+	Names []string `json:"names"`
+}
+
+func secretsJSON(entries []secrets.Entry) []secretJSON {
+	list := make([]secretJSON, 0, len(entries))
+	for _, entry := range entries {
+		readers := entry.Readers
+		if readers == nil {
+			readers = []secrets.Reader{}
+		}
+		list = append(list, secretJSON{
+			Name:             entry.Name,
+			Readers:          readers,
+			StoredAt:         entry.StoredAt,
+			ApprovedRevision: entry.ApprovedRevision,
+			NeedsApproval:    entry.NeedsApproval,
+			Reason:           entry.Reason,
+		})
+	}
+	return list
+}
+
+func scopesJSON(entries []secrets.ScopeEntry) []scopeJSON {
+	list := make([]scopeJSON, 0, len(entries))
+	for _, entry := range entries {
+		var item scopeJSON
+		item.Scope.Remote = entry.Scope.Remote
+		item.Scope.Configuration = entry.Scope.Configuration
+		item.Scope.Label = entry.Scope.Label
+		item.Names = entry.Names
+		list = append(list, item)
+	}
+	return list
 }

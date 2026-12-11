@@ -192,7 +192,9 @@ func TestCheck_NamesTheEpackTheFetchedRevisionNeeds(t *testing.T) {
 	}
 }
 
-func TestCheck_NamesAllPlatformsWhenTheConfigListsThem(t *testing.T) {
+// epack lock now locks the platforms epack.yaml lists, so the check names
+// plain epack lock. --all-platforms locked every platform, not the listed ones.
+func TestCheck_NamesPlainLockWhenTheConfigListsPlatforms(t *testing.T) {
 	testhome.Isolate(t)
 	t.Setenv(trustedpublishers.EnvVar, "")
 	oldWd, _ := os.Getwd()
@@ -205,8 +207,8 @@ func TestCheck_NamesAllPlatformsWhenTheConfigListsThem(t *testing.T) {
 		t.Fatalf("Check: %v", err)
 	}
 	joined := strings.Join(result.Findings, "\n")
-	if !strings.Contains(joined, "run epack lock --all-platforms and commit it") {
-		t.Errorf("finding should name --all-platforms:\n%s", joined)
+	if !strings.Contains(joined, "run epack lock and commit it") || strings.Contains(joined, "--all-platforms") {
+		t.Errorf("finding should name plain epack lock:\n%s", joined)
 	}
 }
 

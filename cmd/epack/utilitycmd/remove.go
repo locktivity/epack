@@ -21,7 +21,7 @@ The utility binary and its lockfile entry are removed.
 EXAMPLES
 
   # Remove a utility
-  epack utility remove viewer`,
+  epack utility remove <name>`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]

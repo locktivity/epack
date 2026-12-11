@@ -1,10 +1,13 @@
 package exitmap
 
 import (
+	stderrors "errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/locktivity/epack/errors"
@@ -280,5 +283,35 @@ func TestReadCollectorFailures_NoFileListsNone(t *testing.T) {
 	}
 	if got := ReadCollectorFailures(filepath.Join(t.TempDir(), "missing.txt"), "collect_failed"); got != nil {
 		t.Errorf("missing file = %+v, want none", got)
+	}
+}
+
+type codedError struct{ code int }
+
+func (e codedError) Error() string { return "coded failure" }
+func (e codedError) ExitCode() int { return e.code }
+
+func TestToExit_FallsBackToExitCodeMethod(t *testing.T) {
+	msg, code := ToExit(fmt.Errorf("wrapped: %w", codedError{code: 11}))
+	if code != 11 || msg != "wrapped: coded failure" {
+		t.Errorf("ToExit() = (%q, %d), want (%q, 11)", msg, code, "wrapped: coded failure")
+	}
+	if _, code := ToExit(codedError{code: 0}); code != exitcode.General {
+		t.Errorf("ToExit(ExitCode 0) code = %d, want %d", code, exitcode.General)
+	}
+}
+
+// A child process's exit status is not an epack exit code.
+func TestToExit_IgnoresChildProcessStatus(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses sh")
+	}
+	runErr := exec.Command("sh", "-c", "exit 3").Run()
+	var procErr *exec.ExitError
+	if !stderrors.As(runErr, &procErr) || procErr.ExitCode() != 3 {
+		t.Fatalf("Run() = %v, want exit status 3", runErr)
+	}
+	if _, code := ToExit(fmt.Errorf("build failed: %w", runErr)); code != exitcode.General {
+		t.Errorf("ToExit(exec.ExitError) code = %d, want %d", code, exitcode.General)
 	}
 }

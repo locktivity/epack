@@ -121,18 +121,21 @@ func runExtract(cmd *cobra.Command, args []string) error {
 		return exitError("failed to extract artifacts: %v", err)
 	}
 
+	if out.IsJSON() {
+		extracted := result.Extracted
+		if extracted == nil {
+			extracted = []string{}
+		}
+		return out.JSON(map[string]interface{}{
+			"extracted": extracted,
+			"count":     len(extracted),
+			"output":    extractOutput,
+		})
+	}
+
 	if len(result.Extracted) == 0 {
 		out.Print("No artifacts to extract\n")
 		return nil
-	}
-
-	// Output result
-	if out.IsJSON() {
-		return out.JSON(map[string]interface{}{
-			"extracted": result.Extracted,
-			"count":     len(result.Extracted),
-			"output":    extractOutput,
-		})
 	}
 
 	out.Success("Extracted %d artifact(s) to %s", len(result.Extracted), extractOutput)
@@ -174,11 +177,6 @@ func runExtractDryRun(p *pack.Pack, requestedPaths []string, out *output.Writer)
 		return exitError("%v", err)
 	}
 
-	if len(toExtract) == 0 {
-		out.Print("No artifacts would be extracted\n")
-		return nil
-	}
-
 	totalSize := calculateTotalArtifactSize(toExtract)
 
 	if out.IsJSON() {
@@ -190,6 +188,11 @@ func runExtractDryRun(p *pack.Pack, requestedPaths []string, out *output.Writer)
 			"total_size":    totalSize,
 			"output":        extractOutput,
 		})
+	}
+
+	if len(toExtract) == 0 {
+		out.Print("No artifacts would be extracted\n")
+		return nil
 	}
 
 	out.Print("Would extract %d artifact(s) to %s (%s total)\n\n",

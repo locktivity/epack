@@ -326,7 +326,7 @@ func validateUserLockPath(path, dir string) error {
 	if hasSymlink {
 		return fmt.Errorf("refusing to save lock: path contains symlink: %s", dir)
 	}
-	if err := safefile.MkdirAll(dir, dir); err != nil {
+	if err := safefile.EnsureBaseDir(dir); err != nil {
 		return fmt.Errorf("creating lock dir: %w", err)
 	}
 	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {

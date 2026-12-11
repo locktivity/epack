@@ -86,17 +86,33 @@ func ToolWithFlags(ctx context.Context, out Output, toolName string, toolArgs []
 		return fmt.Errorf("getting working directory: %w", err)
 	}
 
+	// Config failures write their run record next to the pack, like every
+	// later failure.
+	absPackPath := flags.PackPath
+	if absPackPath != "" && !filepath.IsAbs(absPackPath) {
+		absPackPath = filepath.Join(workDir, absPackPath)
+	}
+
 	jobCfg, toolCfg, lf, projectRoot, loadErr := loadToolConfig(workDir, toolName)
 	if loadErr != nil {
-		// Distinguish between "config not found" vs "config/lockfile parse error"
-		if cfgErr, ok := loadErr.(*configLoadError); ok && cfgErr.notFound {
-			// No epack.yaml found - tools must be configured (matching collector model)
-			return failWrapper(out, toolName, flags, "", "",
-				componenttypes.ExitLockfileMissing, componenttypes.ErrCodeLockfileError,
-				fmt.Sprintf("tool %q not found (no epack.yaml found)\n\nConfigure the tool in epack.yaml with source: or binary:", toolName))
+		// Tools must be configured and locked (matching collector model).
+		if cfgErr, ok := loadErr.(*configLoadError); ok {
+			switch {
+			case cfgErr.notFound:
+				return failWrapper(out, toolName, flags, absPackPath, "",
+					componenttypes.ExitLockfileMissing, componenttypes.ErrCodeLockfileError,
+					fmt.Sprintf("tool %q not found (no epack.yaml found)\n\nConfigure the tool in epack.yaml with source: or binary:", toolName))
+			case cfgErr.notConfigured:
+				err := failWrapper(out, toolName, flags, absPackPath, "",
+					componenttypes.ExitLockfileMissing, componenttypes.ErrCodeLockfileError, cfgErr.Error())
+				if e, ok := err.(*errors.Error); ok {
+					e.Hint = "Add it under tools: and run 'epack lock'"
+				}
+				return err
+			}
 		}
 		// Config/lockfile exists but has errors - create run record with failure
-		return handleConfigError(out, toolName, flags, loadErr)
+		return handleConfigError(out, toolName, flags, absPackPath, loadErr)
 	}
 
 	// Tool is configured - use verified execution with full protocol
@@ -546,7 +562,7 @@ func failWrapper(out Output, toolName string, flags WrapperFlags, maybePackPath,
 
 // handleConfigError creates a run record for config/lockfile errors.
 // Uses failWrapper for consistent handling.
-func handleConfigError(out Output, toolName string, flags WrapperFlags, configErr error) error {
-	return failWrapper(out, toolName, flags, "", "",
+func handleConfigError(out Output, toolName string, flags WrapperFlags, absPackPath string, configErr error) error {
+	return failWrapper(out, toolName, flags, absPackPath, "",
 		componenttypes.ExitLockfileMissing, componenttypes.ErrCodeLockfileError, configErr.Error())
 }

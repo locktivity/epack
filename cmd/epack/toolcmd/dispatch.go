@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/locktivity/epack/errors"
 	"github.com/locktivity/epack/internal/dispatch"
 	"github.com/locktivity/epack/internal/project"
 	"github.com/locktivity/epack/internal/securityaudit"
@@ -22,19 +21,6 @@ type cobraOutput struct {
 
 func (o *cobraOutput) Stderr() interface{ Write([]byte) (int, error) } {
 	return o.cmd.ErrOrStderr()
-}
-
-// exitError is an error type that carries an exit code and message.
-type exitError struct {
-	code    int
-	message string
-}
-
-func (e *exitError) Error() string {
-	if e.message != "" {
-		return e.message
-	}
-	return fmt.Sprintf("exit code %d", e.code)
 }
 
 // dispatchTool parses wrapper flags in the CLI layer and delegates to dispatch.
@@ -62,13 +48,7 @@ func dispatchTool(cmd *cobra.Command, toolName string, args []string) error {
 	// Delegate to dispatch with pre-parsed flags
 	// Use cmd.Context() to enable cancellation (e.g., Ctrl+C)
 	out := &cobraOutput{cmd: cmd}
-	err = dispatch.ToolWithFlags(cmd.Context(), out, toolName, toolArgs, flags)
-
-	// Convert errors.Error to our exitError for cobra handling
-	if exitErr, ok := err.(*errors.Error); ok {
-		return &exitError{code: exitErr.ExitCode(), message: exitErr.Error()}
-	}
-	return err
+	return dispatch.ToolWithFlags(cmd.Context(), out, toolName, toolArgs, flags)
 }
 
 func validateDispatchFlags(ctx context.Context, stderr io.Writer, insecureAllowUnpinned bool) error {

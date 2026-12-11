@@ -5,6 +5,7 @@ package componentcmd
 import (
 	"github.com/locktivity/epack/internal/component/lockfile"
 	"github.com/locktivity/epack/internal/component/sync"
+	"github.com/locktivity/epack/internal/exitcode"
 	"github.com/spf13/cobra"
 )
 
@@ -31,7 +32,8 @@ The lockfile captures:
   - Platform-specific binary digests
 
 Platforms:
-  By default, only the current platform is locked. Use --all-platforms
+  By default, the platforms listed under platforms: in epack.yaml are
+  locked, or the current platform if it lists none. Use --all-platforms
   to lock all available platforms, or --platform to specify platforms.
 
 Pins:
@@ -41,7 +43,7 @@ Pins:
   another source are resolved.
 
 Examples:
-  epack lock                          # Lock current platform
+  epack lock                          # Lock the configured or current platform
   epack lock --all-platforms          # Lock all platforms
   epack lock --platform linux/amd64   # Lock specific platform
   epack lock --platform linux/amd64,darwin/arm64
@@ -69,28 +71,30 @@ func runLock(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	out := getOutput(cmd)
 
+	if err := validatePlatformFlags(lockAllPlatforms, lockPlatforms); err != nil {
+		return err
+	}
+
 	cfg, err := loadConfig(lockConfigPath)
 	if err != nil {
 		return err
 	}
-
-	platforms := parseCommaSeparated(lockPlatforms)
 
 	workDir, err := resolveWorkDirFromConfigPath(lockConfigPath)
 	if err != nil {
 		return err
 	}
 
-	locker := sync.NewLocker(workDir)
+	locker := newLocker(workDir)
 
 	opts := sync.LockOpts{
 		AllPlatforms: lockAllPlatforms,
-		Platforms:    platforms,
+		Platforms:    platformsToLock(lockPlatforms, cfg),
 		Prune:        true,
 		KeepPins:     lockKeepPins,
 	}
 
-	out.Print("Locking dependencies...\n")
+	progressOutput{out}.Print("Locking dependencies...\n")
 
 	results, err := locker.Lock(ctx, cfg, opts)
 	if err != nil {
@@ -110,5 +114,17 @@ func runLock(cmd *cobra.Command, args []string) error {
 
 	out.Print("\nLockfile written to %s\n", lockfile.FileName)
 
+	return nil
+}
+
+// validatePlatformFlags refuses --all-platforms with --platform, which used
+// to drop --platform.
+func validatePlatformFlags(allPlatforms bool, platforms string) error {
+	if allPlatforms && platforms != "" {
+		return &exitError{
+			Exit:    exitcode.General,
+			Message: "cannot combine --all-platforms with --platform",
+		}
+	}
 	return nil
 }
