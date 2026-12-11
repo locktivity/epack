@@ -20,7 +20,7 @@ func TestCollectorResultsWarnAboutKindsTheRunNeverWrote(t *testing.T) {
 	printCollectorResults(output.New(&buf, io.Discard, output.Options{NoColor: true}), []collector.RunResult{
 		{Collector: "aws", Success: true, Output: []byte(result)},
 		{Collector: "okta", Error: errors.New("auth failed")},
-	})
+	}, nil)
 	for _, want := range []string{"collected aws", "warning: collect lists idp-posture, which aws never wrote", "FAILED okta: auth failed"} {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("output = %q, want %q", buf.String(), want)

@@ -22,13 +22,13 @@ This creates realistic test fixtures that you can use to verify your component
 works correctly before running conformance tests.
 
 Supported types:
-  tool       - Creates a minimal evidence pack for testing tools
+  tool       - Creates sample-evidence.epack and a script that runs a tool on it as epack does
   collector  - Creates a sample JSON config and a script that runs the collector as epack does
   remote     - Creates sample registry responses (push/pull/list)
-  utility    - Creates sample command-line invocation scripts
+  utility    - Creates sample-evidence.epack and a script that runs a utility on it
 
 Examples:
-  epack sdk mock tool              # Creates sample-evidence.epack
+  epack sdk mock tool              # Creates sample-evidence.epack and test-tool.sh
   epack sdk mock collector         # Creates config.json and run-collector.sh
   epack sdk mock tool -o testdata  # Output to testdata/ directory`,
 		Args:      cobra.ExactArgs(1),

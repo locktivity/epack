@@ -53,17 +53,18 @@ func Digest(path string) (string, error) {
 // Fetch downloads a pinned description into cacheDir and returns its local
 // path: a file, or a directory when the entry lists files under a base
 // URL. A copy already in the cache whose digest matches the entry's pin is
-// used as it is. The URL must be https, or http to a loopback host.
-func Fetch(ctx context.Context, ref SpecRef, cacheDir string, client *http.Client) (string, error) {
+// used as it is; the bool reports whether Fetch downloaded the description
+// instead. The URL must be https, or http to a loopback host.
+func Fetch(ctx context.Context, ref SpecRef, cacheDir string, client *http.Client) (string, bool, error) {
 	if ref.URL == "" {
-		return "", fmt.Errorf("%s has no url to fetch", ref.Label())
+		return "", false, fmt.Errorf("%s has no url to fetch", ref.Label())
 	}
 	base, err := url.Parse(ref.URL)
 	if err != nil {
-		return "", fmt.Errorf("%s: url: %w", ref.Label(), err)
+		return "", false, fmt.Errorf("%s: url: %w", ref.Label(), err)
 	}
 	if base.Scheme != "https" && (base.Scheme != "http" || !isLoopback(base.Hostname())) {
-		return "", fmt.Errorf("%s: url %s must use https", ref.Label(), ref.URL)
+		return "", false, fmt.Errorf("%s: url %s must use https", ref.Label(), ref.URL)
 	}
 	if client == nil {
 		client = &http.Client{Timeout: FetchTimeout}
@@ -79,30 +80,30 @@ func Fetch(ctx context.Context, ref SpecRef, cacheDir string, client *http.Clien
 		}
 		target := filepath.Join(dir, name)
 		if cached(target, ref.SHA256) {
-			return target, nil
+			return target, false, nil
 		}
 		if err := download(ctx, client, ref.URL, cacheDir, filepath.Join(rel, name)); err != nil {
-			return "", fmt.Errorf("%s: %w", ref.Label(), err)
+			return "", false, fmt.Errorf("%s: %w", ref.Label(), err)
 		}
-		return target, nil
+		return target, true, nil
 	}
 	if !strings.HasSuffix(ref.URL, "/") {
-		return "", fmt.Errorf("%s: a url with files must end in /", ref.Label())
+		return "", false, fmt.Errorf("%s: a url with files must end in /", ref.Label())
 	}
 	for _, file := range ref.Files {
 		if file == "" || file != path.Base(file) || strings.HasPrefix(file, ".") {
-			return "", fmt.Errorf("%s: files holds %q, which is not a plain file name", ref.Label(), file)
+			return "", false, fmt.Errorf("%s: files holds %q, which is not a plain file name", ref.Label(), file)
 		}
 	}
 	if cached(dir, ref.SHA256) {
-		return dir, nil
+		return dir, false, nil
 	}
 	for _, file := range ref.Files {
 		if err := download(ctx, client, ref.URL+file, cacheDir, filepath.Join(rel, file)); err != nil {
-			return "", fmt.Errorf("%s: %w", ref.Label(), err)
+			return "", false, fmt.Errorf("%s: %w", ref.Label(), err)
 		}
 	}
-	return dir, nil
+	return dir, true, nil
 }
 
 // cached reports whether a description at p is in the cache with the

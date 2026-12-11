@@ -149,3 +149,19 @@ func (e *FailedError) EachCollectorFailure(fn func(collector string, code epacke
 		fn(f.Collector, f.Code, f.Exit, f.CodeSource)
 	}
 }
+
+// FailureLine is a failed collector's error as its FAILED line shows it.
+// When runErr already carries the error's hint, as it does when only one
+// collector failed, the line leaves the hint out so it prints once, last.
+func FailureLine(err, runErr error) string {
+	msg := fmt.Sprint(err)
+	var e *epackerrors.Error
+	if runErr == nil || !errors.As(err, &e) || e.Hint == "" {
+		return msg
+	}
+	hintLine := "\n  Hint: " + e.Hint
+	if !strings.Contains(runErr.Error(), hintLine) {
+		return msg
+	}
+	return strings.Replace(msg, hintLine, "", 1)
+}

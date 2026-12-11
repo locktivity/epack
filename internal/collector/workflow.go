@@ -9,10 +9,12 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/locktivity/epack/errors"
 	"github.com/locktivity/epack/internal/component/config"
 	"github.com/locktivity/epack/internal/component/lockfile"
 	"github.com/locktivity/epack/internal/component/sync"
 	"github.com/locktivity/epack/internal/credentials"
+	"github.com/locktivity/epack/internal/exitcode"
 	"github.com/locktivity/epack/internal/limits"
 	"github.com/locktivity/epack/internal/mapping"
 	"github.com/locktivity/epack/internal/packpath"
@@ -125,6 +127,9 @@ func Collect(ctx context.Context, cfg *config.JobConfig, opts CollectOpts) (*Col
 	if cfg == nil {
 		return nil, fmt.Errorf("job config is required")
 	}
+	if err := requireStream(cfg); err != nil {
+		return nil, err
+	}
 	if err := credentials.ValidateManagedCredentialBrokerOverride(opts.Stderr, managedCredentialRefsForCollectors(cfg.Collectors), credentials.BrokerOverridePolicy{
 		StrictProductionComponent: "collect_cli",
 		AuditComponent:            "collect",
@@ -147,6 +152,16 @@ func Collect(ctx context.Context, cfg *config.JobConfig, opts CollectOpts) (*Col
 		return collectFrozen(ctx, cfg, workDir, opts)
 	}
 	return collectAuto(ctx, cfg, workDir, opts)
+}
+
+// requireStream refuses a config the builder could not make a pack from,
+// before any collector runs and makes its API calls for nothing.
+func requireStream(cfg *config.JobConfig) error {
+	if err := builder.ValidateStream(cfg.Stream); err != nil {
+		return errors.WithHint(errors.InvalidInput, exitcode.General, err.Error(),
+			"Add stream: <org>/<name>/<env> to epack.yaml", nil)
+	}
+	return nil
 }
 
 // collectFrozen runs in strict CI mode: no auto-lock, no auto-sync.
@@ -269,11 +284,7 @@ func runAndBuildPackWorkflow(ctx context.Context, cfg *config.JobConfig, workDir
 
 	runOpts := RunOptions{
 		Getenv: opts.Getenv,
-		Secure: SecureRunOptions{
-			Frozen:  opts.Secure.Frozen,
-			Only:    opts.Secure.Only,
-			Timeout: opts.Secure.Timeout,
-		},
+		Secure: opts.Secure,
 		Unsafe: UnsafeOverrides{
 			AllowUnverifiedInstall: opts.Unsafe.AllowUnverifiedInstall,
 			AllowUnpinned:          opts.Unsafe.AllowUnpinned,
@@ -489,11 +500,15 @@ func buildOverlayRefs(cfg *config.JobConfig, lf *lockfile.LockFile) []pack.Profi
 
 // resolveOutputPath determines the output pack file path.
 // If path is empty, generates a default timestamped filename.
-// If path is a directory, generates a timestamped filename inside it.
+// If path is a directory, or ends in a separator, generates a timestamped
+// filename inside it; the builder creates a folder that doesn't exist yet.
 // Otherwise returns the path unchanged.
 func resolveOutputPath(path string) string {
 	if path == "" {
 		return defaultPackFilename()
+	}
+	if os.IsPathSeparator(path[len(path)-1]) {
+		return filepath.Join(path, defaultPackFilename())
 	}
 
 	// Check if path is a directory
@@ -706,6 +721,9 @@ func RunAndBuild(ctx context.Context, cfg *config.JobConfig, opts RunAndBuildOpt
 	if cfg == nil {
 		return nil, fmt.Errorf("job config is required")
 	}
+	if err := requireStream(cfg); err != nil {
+		return nil, err
+	}
 
 	result := &RunAndBuildResult{
 		Stream: cfg.Stream,
@@ -715,11 +733,7 @@ func RunAndBuild(ctx context.Context, cfg *config.JobConfig, opts RunAndBuildOpt
 
 	runOpts := RunOptions{
 		Getenv: opts.Getenv,
-		Secure: SecureRunOptions{
-			Frozen:  opts.Secure.Frozen,
-			Only:    opts.Secure.Only,
-			Timeout: opts.Secure.Timeout,
-		},
+		Secure: opts.Secure,
 		Unsafe: UnsafeOverrides{
 			AllowUnverifiedInstall: opts.Unsafe.AllowUnverifiedInstall,
 			AllowUnpinned:          opts.Unsafe.AllowUnpinned,
