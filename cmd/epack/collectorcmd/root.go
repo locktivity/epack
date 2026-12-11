@@ -12,6 +12,7 @@
 package collectorcmd
 
 import (
+	"github.com/locktivity/epack/internal/cmdutil"
 	"github.com/spf13/cobra"
 )
 
@@ -38,6 +39,7 @@ For dependency management, use top-level commands:
   epack sync                     # Install from lockfile
   epack update                   # Update to latest versions`,
 	}
+	cmdutil.RefuseUnknownSubcommands(cmd)
 
 	cmd.AddCommand(newRunCommand())
 	cmd.AddCommand(newDescribeCommand())

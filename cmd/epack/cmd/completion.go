@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"slices"
+
 	"github.com/spf13/cobra"
 )
 
@@ -9,7 +11,7 @@ func init() {
 }
 
 var completionCmd = &cobra.Command{
-	Use:   "completion [bash|zsh|fish|powershell]",
+	Use:   "completion <bash|zsh|fish|powershell>",
 	Short: "Generate shell completion scripts",
 	Long: `Generate shell completion scripts for epack.
 
@@ -46,7 +48,12 @@ PowerShell:
 `,
 	DisableFlagsInUseLine: true,
 	ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},
-	Args:                  cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
+	Args: func(cmd *cobra.Command, args []string) error {
+		if len(args) != 1 || !slices.Contains(cmd.ValidArgs, args[0]) {
+			return exitError("say which shell: bash, zsh, fish or powershell")
+		}
+		return nil
+	},
 	Run: func(cmd *cobra.Command, args []string) {
 		out := cmd.OutOrStdout()
 		switch args[0] {

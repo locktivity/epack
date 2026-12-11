@@ -235,8 +235,10 @@ func confirmSignIfNeeded(out *output.Writer, packPath string, opts sign.SignPack
 
 func createSignerWithSpinner(ctx context.Context, out *output.Writer, opts sign.SignPackOptions) (sign.Signer, error) {
 	var signerSpinner *output.Spinner
+	done, failed := "Authenticated", "Authentication failed"
 	if opts.KeyPath != "" {
 		signerSpinner = out.StartSpinner("Preparing signer...")
+		done, failed = "Key loaded", "Loading key failed"
 	} else if opts.Interactive {
 		signerSpinner = out.StartSpinner("Authenticating with Sigstore...")
 	} else {
@@ -245,10 +247,10 @@ func createSignerWithSpinner(ctx context.Context, out *output.Writer, opts sign.
 
 	signer, err := sign.NewSignerFromOptions(ctx, opts)
 	if err != nil {
-		signerSpinner.Fail("Authentication failed")
+		signerSpinner.Fail(failed)
 		return nil, exitError("failed to create signer: %v", err)
 	}
-	signerSpinner.Success("Authenticated")
+	signerSpinner.Success(done)
 	return signer, nil
 }
 

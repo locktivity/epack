@@ -2,7 +2,10 @@
 
 package hookscmd
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/locktivity/epack/internal/cmdutil"
+	"github.com/spf13/cobra"
+)
 
 // NewCommand returns the hooks command tree.
 func NewCommand() *cobra.Command {
@@ -14,6 +17,7 @@ func NewCommand() *cobra.Command {
 Hooks are executed via sh so generated runners can call the same command
 across Unix shells, Git Bash, and WSL without relying on executable bits.`,
 	}
+	cmdutil.RefuseUnknownSubcommands(cmd)
 	cmd.AddCommand(newRunCommand())
 	return cmd
 }

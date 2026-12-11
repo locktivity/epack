@@ -68,7 +68,7 @@ Examples:
 
 		// Initialize output writer with current settings
 		// CI mode is auto-detected from common CI environment variables
-		isCI := ciMode || inCI(os.Getenv)
+		isCI := ciMode || output.InCI(os.Getenv)
 		out = output.New(os.Stdout, os.Stderr, output.Options{
 			Quiet:   quiet,
 			JSON:    jsonOut,
@@ -190,19 +190,6 @@ func Execute() error {
 // the last line.
 func FinishUpdateCheck() {
 	finishUpdateCheck()
-}
-
-// ciEnvVars are set by CI systems; any of them turns on CI mode.
-var ciEnvVars = []string{"CI", "GITHUB_ACTIONS", "GITLAB_CI", "CODEBUILD_BUILD_ID", "JENKINS_URL", "BUILDKITE", "TF_BUILD"}
-
-// inCI reports whether getenv describes a CI job.
-func inCI(getenv func(string) string) bool {
-	for _, name := range ciEnvVars {
-		if getenv(name) != "" {
-			return true
-		}
-	}
-	return false
 }
 
 func init() {

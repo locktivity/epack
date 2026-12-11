@@ -11,8 +11,8 @@ func TestCompletionCmd_Exists(t *testing.T) {
 		t.Fatal("completionCmd is nil")
 	}
 
-	if completionCmd.Use != "completion [bash|zsh|fish|powershell]" {
-		t.Errorf("completionCmd.Use = %q, want %q", completionCmd.Use, "completion [bash|zsh|fish|powershell]")
+	if completionCmd.Use != "completion <bash|zsh|fish|powershell>" {
+		t.Errorf("completionCmd.Use = %q, want %q", completionCmd.Use, "completion <bash|zsh|fish|powershell>")
 	}
 
 	if completionCmd.Short == "" {
@@ -148,6 +148,22 @@ func TestCompletion_TooManyArgs(t *testing.T) {
 	err := rootCmd.Execute()
 	if err == nil {
 		t.Error("completion with too many args should return error")
+	}
+}
+
+// completion with no shell, two, or an unknown one said "accepts 1 arg(s),
+// received 0" or "invalid argument", without naming the shells.
+func TestCompletion_SaysWhichShells(t *testing.T) {
+	for _, args := range [][]string{{}, {"bash", "extra"}, {"tcsh"}} {
+		rootCmd.SetOut(&bytes.Buffer{})
+		rootCmd.SetErr(&bytes.Buffer{})
+		rootCmd.SetArgs(append([]string{"completion"}, args...))
+
+		err := rootCmd.Execute()
+
+		if err == nil || err.Error() != "say which shell: bash, zsh, fish or powershell" {
+			t.Errorf("completion %v error = %v, want it to name the shells", args, err)
+		}
 	}
 }
 

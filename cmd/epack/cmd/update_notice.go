@@ -5,6 +5,7 @@ package cmd
 import (
 	"os"
 
+	"github.com/locktivity/epack/internal/cmdutil"
 	"github.com/locktivity/epack/internal/updatenotice"
 	"github.com/locktivity/epack/internal/version"
 	"github.com/spf13/cobra"
@@ -40,10 +41,10 @@ func finishUpdateCheck() {
 }
 
 // notifiesUpdates is false for the quickstart bare epack prints, help,
-// version, and completion, and for hooks and context, which generated
-// runners call.
+// version, and completion, a command group printing its help, and hooks
+// and context, which generated runners call.
 func notifiesUpdates(cmd *cobra.Command) bool {
-	if !cmd.HasParent() {
+	if !cmd.HasParent() || cmdutil.OnlyPrintsHelp(cmd, cmd.Flags().Args()) {
 		return false
 	}
 	switch cmd.Name() {
