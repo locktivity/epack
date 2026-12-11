@@ -84,7 +84,7 @@ func runLogin(cmd *cobra.Command, args []string) error {
 	remoteName := args[0]
 	out := getOutput(cmd)
 	ctx := cmdContext(cmd)
-	ui := newCommandUI(out, "", "", "Sign-in failed")
+	ui := newCommandUI(out, "", "")
 
 	if loginPort < 0 || loginPort > 65535 {
 		return exitError("login failed: --port must be between 1 and 65535, or 0 for a free port")

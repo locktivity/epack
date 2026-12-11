@@ -86,7 +86,7 @@ func runClone(cmd *cobra.Command, args []string) error {
 	}
 	out := getOutput(cmd)
 	ctx := cmdContext(cmd)
-	ui := newCommandUI(out, "", "", "Clone failed")
+	ui := newCommandUI(out, "", "")
 
 	result, err := CloneConfig(ctx, target, CloneOptions{
 		Dir:           dir,
