@@ -32,7 +32,13 @@ func Any(choices []string, settings ...string) bool {
 // alone under the setting's axis=value. The pairwise rows put every two
 // settings together at least once, and a difference that none of a row's
 // settings shows alone must be in a Together rule the row meets.
+//
+// Under go test -short, Matrix skips: CI runs the race detector with -short
+// and the full suite without it.
 func (h Harness) Matrix(t *testing.T, base *roster.Roster, axes []roster.Axis, alone map[string]Differences, together []Together) {
+	if testing.Short() {
+		t.Skip("the matrix runs without -short")
+	}
 	log := newShapeLog()
 	observed := map[string][]string{}
 	for _, row := range roster.OneAtATime(axes) {
@@ -130,8 +136,12 @@ type Rule struct {
 }
 
 // Rules runs each rule on n random rosters built from axes. The seed is
-// fixed, so a failure names a roster that can be built again.
+// fixed, so a failure names a roster that can be built again. Under go test
+// -short it runs them on the first roster only.
 func (h Harness) Rules(t *testing.T, base *roster.Roster, axes []roster.Axis, rules []Rule, n int, seed uint64) {
+	if testing.Short() {
+		n = min(n, 1)
+	}
 	log := newShapeLog()
 	rng := rand.New(rand.NewPCG(seed, 1))
 	for i := range n {
