@@ -98,6 +98,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   commit did. The job that calls the workflow needs `actions: read` for the
   lookup; without it the checks run as before. The collector scaffold's
   `ci.yaml` grants it
+- `collectortest.Run` under `go test -short` runs the scenarios and their
+  checks, then each operation once under a fault that fails it and once
+  under one its retry absorbs, and judges none of those runs. It skips the
+  fault matrix and the other checks that change the clean run. The
+  simulate harness's `Rules` checks one roster under `-short` and `Matrix`
+  skips. `collector-ci.yaml` runs the full suite without the race detector in its
+  `test` job and `go test -race -short` in a new `test-race` job beside it,
+  and the collector scaffold's `make test` runs both, so the race detector
+  no longer slows every one of the suite's runs
 
 ### BUG FIXES
 

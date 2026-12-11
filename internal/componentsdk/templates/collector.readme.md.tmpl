@@ -41,10 +41,11 @@ make check
 This runs what CI runs, from a fresh clone: lint, the repository's `scripts/check-*.sh`, the tests, the trace map check, govulncheck, and conformance. Every target runs against the epack version `go.mod` pins and under its `toolchain` line, so a newer local Go release changes nothing. `GOWORK=../go.work make test` runs the tests against a local epack checkout instead.
 
 ```bash
-go test -race ./...
+go test ./...
+go test -race -short ./...
 ```
 
-`internal/collector/collectortest_test.go` runs the collector against canned API responses: an organization written by hand in `fixtures_test.go`, one with no users, and the sandbox's recording once there is one. It then makes each API call fail in turn, with errors such as a 403, a timeout, or a malformed body, and checks that each value the collector could not read is left out with a gap. It also checks the output against `docs/schema/v1.0.0.json` at every collection level, and checks that the token never reaches another host or any output. Add a scenario for each state of an organization the collector has to handle.
+`internal/collector/collectortest_test.go` runs the collector against canned API responses: an organization written by hand in `fixtures_test.go`, one with no users, and the sandbox's recording once there is one. It then makes each API call fail in turn, with errors such as a 403, a timeout, or a malformed body, and checks that each value the collector could not read is left out with a gap. It also checks the output against `docs/schema/v1.0.0.json` at every collection level, and checks that the token never reaches another host or any output. Add a scenario for each state of an organization the collector has to handle. Under `-short` the suite runs the scenarios and fails each call once with a 500 and once with a 429 the retry absorbs, without judging those runs, so the race detector reaches the error paths in a fraction of the time.
 
 ### Recording the sandbox
 
