@@ -233,6 +233,15 @@ func LockfileNeedsUpdate(cfg *config.JobConfig, lf *lockfile.LockFile, currentPl
 	return sync.HasLocalFileDigestDrift(cfg, lf, workDir)
 }
 
+// LockPlatforms picks the platforms a lock covers: the ones a --platform
+// flag names, else the config's platforms, else currentPlatform.
+func LockPlatforms(flagPlatforms []string, cfg *config.JobConfig, currentPlatform string) []string {
+	if len(flagPlatforms) > 0 {
+		return flagPlatforms
+	}
+	return requiredPlatforms(cfg.Platforms, currentPlatform)
+}
+
 func requiredPlatforms(platforms []string, currentPlatform string) []string {
 	if len(platforms) > 0 {
 		return platforms

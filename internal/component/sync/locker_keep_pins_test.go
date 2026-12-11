@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/locktivity/epack/internal/component/config"
@@ -16,9 +17,10 @@ import (
 // pinRegistry serves one newest release per repository and records which
 // ranges were resolved and which releases were fetched.
 type pinRegistry struct {
-	newest   map[string]string
-	resolved []string
-	fetched  []string
+	newest     map[string]string
+	resolved   []string
+	fetched    []string
+	downloaded []string
 }
 
 func (r *pinRegistry) Name() string { return "test" }
@@ -34,6 +36,7 @@ func (r *pinRegistry) FetchRelease(_ context.Context, source, version string) (*
 }
 
 func (r *pinRegistry) DownloadAsset(_ context.Context, url, destPath string) error {
+	r.downloaded = append(r.downloaded, url)
 	return os.WriteFile(destPath, []byte(url), 0o600)
 }
 
@@ -159,7 +162,7 @@ func TestLockKeepPinsKeepsEveryPinWhenNothingWasAdded(t *testing.T) {
 		"okta": {Source: "locktivity/epack-collector-okta@^0.6.0", Config: map[string]any{"group_filter": "engineering"}},
 	}}
 
-	if _, err := locker.Lock(context.Background(), cfg, LockOpts{AllPlatforms: true, KeepPins: true}); err != nil {
+	if _, err := locker.Lock(context.Background(), cfg, LockOpts{Platforms: []string{"darwin/arm64", "linux/amd64"}, KeepPins: true}); err != nil {
 		t.Fatalf("Lock() error: %v", err)
 	}
 
@@ -247,6 +250,83 @@ func TestLockKeepPinsLocksAMissingPlatformAtThePinnedVersion(t *testing.T) {
 	if len(registry.resolved) != 0 || !slices.Equal(registry.fetched, []string{"locktivity/epack-collector-okta@v0.6.2"}) {
 		t.Errorf("resolved %v and fetched %v, want only the pinned release fetched", registry.resolved, registry.fetched)
 	}
+}
+
+// install --all-platforms locks with KeepPins, which used to keep each pin
+// with only the platforms it had.
+func TestLockKeepPinsAllPlatformsLocksTheMissingPlatformsAtThePinnedVersion(t *testing.T) {
+	registry := &pinRegistry{newest: map[string]string{"locktivity/epack-collector-okta": "v0.6.5"}}
+	pinned := pinnedCollector("locktivity/epack-collector-okta", "v0.6.2", "linux/amd64")
+	locker := keepPinsLocker(t, registry, map[string]lockfile.LockedCollector{"okta": pinned})
+	cfg := &config.JobConfig{Collectors: map[string]config.CollectorConfig{
+		"okta": {Source: "locktivity/epack-collector-okta@^0.6.0"},
+	}}
+
+	results, err := locker.Lock(context.Background(), cfg, LockOpts{AllPlatforms: true, KeepPins: true})
+	if err != nil {
+		t.Fatalf("Lock() error: %v", err)
+	}
+
+	lf, err := lockfile.Load(locker.LockfilePath)
+	if err != nil {
+		t.Fatalf("loading lockfile: %v", err)
+	}
+	got := lf.Collectors["okta"]
+	if got.Version != "v0.6.2" {
+		t.Errorf("okta = %s, want the pin kept at v0.6.2", got.Version)
+	}
+	want := []string{"darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64"}
+	if names := sortedKeys(got.Platforms); !slices.Equal(names, want) {
+		t.Errorf("platforms = %v, want %v", names, want)
+	}
+	if got.Platforms["linux/amd64"].Digest != pinned.Platforms["linux/amd64"].Digest {
+		t.Errorf("linux/amd64 digest = %s, want the pinned digest kept", got.Platforms["linux/amd64"].Digest)
+	}
+	if len(registry.resolved) != 0 || !slices.Equal(registry.fetched, []string{"locktivity/epack-collector-okta@v0.6.2"}) {
+		t.Errorf("resolved %v and fetched %v, want only the pinned release fetched", registry.resolved, registry.fetched)
+	}
+	for _, url := range registry.downloaded {
+		if strings.Contains(url, "linux-amd64") {
+			t.Errorf("downloaded %s, which the pin already locks", url)
+		}
+	}
+	if got := summaries(results); !slices.Equal(got, []string{"locked okta@v0.6.2 (" + strings.Join(want, ", ") + ")"}) {
+		t.Errorf("summaries = %q", got)
+	}
+}
+
+func TestLockKeepPinsAllPlatformsDownloadsNothingForACompletePin(t *testing.T) {
+	registry := &pinRegistry{newest: map[string]string{"locktivity/epack-collector-okta": "v0.6.5"}}
+	all := []string{"darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64"}
+	pinned := pinnedCollector("locktivity/epack-collector-okta", "v0.6.2", all...)
+	locker := keepPinsLocker(t, registry, map[string]lockfile.LockedCollector{"okta": pinned})
+	cfg := &config.JobConfig{Collectors: map[string]config.CollectorConfig{
+		"okta": {Source: "locktivity/epack-collector-okta@^0.6.0"},
+	}}
+
+	results, err := locker.Lock(context.Background(), cfg, LockOpts{AllPlatforms: true, KeepPins: true})
+	if err != nil {
+		t.Fatalf("Lock() error: %v", err)
+	}
+
+	if got := lockedVersions(t, locker)["okta"]; got != "v0.6.2" {
+		t.Errorf("okta = %s, want v0.6.2", got)
+	}
+	if len(registry.resolved) != 0 || len(registry.downloaded) != 0 {
+		t.Errorf("resolved %v and downloaded %v for a pin that has every platform", registry.resolved, registry.downloaded)
+	}
+	if got := summaries(results); !slices.Equal(got, []string{"kept okta@v0.6.2 (" + strings.Join(all, ", ") + ")"}) {
+		t.Errorf("summaries = %q", got)
+	}
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 func TestLockWithoutKeepPinsMovesEveryPinToTheNewestRelease(t *testing.T) {

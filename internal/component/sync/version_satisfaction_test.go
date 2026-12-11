@@ -62,7 +62,7 @@ func TestValidateVersionSatisfaction(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateVersionSatisfaction("collector", "aws", tt.configuredSource, tt.lockedVersion, "epack collector lock")
+			err := ValidateVersionSatisfaction("collector", "aws", tt.configuredSource, tt.lockedVersion, "epack lock")
 			if tt.wantCode == "" {
 				if err != nil {
 					t.Fatalf("ValidateVersionSatisfaction() = %v, want nil", err)

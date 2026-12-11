@@ -8,15 +8,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/locktivity/epack/internal/catalog"
 	"github.com/locktivity/epack/internal/catalog/resolve"
+	"github.com/locktivity/epack/internal/cli/output"
 	"github.com/locktivity/epack/internal/component/config"
+	"github.com/locktivity/epack/internal/component/semver"
 	"github.com/locktivity/epack/internal/component/sync"
 	"github.com/locktivity/epack/internal/exitcode"
-	"github.com/locktivity/epack/internal/platform"
 	"github.com/spf13/cobra"
 )
 
@@ -104,17 +104,17 @@ then added to your epack.yaml configuration, locked, and synced.
 Dependencies are automatically resolved and installed in the correct order.
 
 Version constraints:
-  ask          Use latest version
-  ask@latest   Same as above
-  ask@^1.0     Caret: >=1.0.0 <2.0.0
-  ask@~1.2     Tilde: >=1.2.0 <1.3.0
-  ask@v1.2.3   Exact version
+  validate          Use latest version
+  validate@latest   Same as above
+  validate@^1.0     Caret: >=1.0.0 <2.0.0
+  validate@~1.2     Tilde: >=1.2.0 <1.3.0
+  validate@v1.2.3   Exact version
 
 Examples:
-  epack install tool ask           Install latest version with dependencies
-  epack install tool ask@^1.0      Install with caret constraint
-  epack install tool ask --no-deps Install without dependencies
-  epack install tool ask --dry-run Preview what would be installed`,
+  epack install tool validate           Install latest version with dependencies
+  epack install tool validate@^0.2      Install with caret constraint
+  epack install tool validate --no-deps Install without dependencies
+  epack install tool validate --dry-run Preview what would be installed`,
 		Args: cobra.ExactArgs(1),
 		RunE: runInstallTool,
 	}
@@ -151,7 +151,7 @@ Version constraints:
 
 Examples:
   epack install collector github           Install latest version
-  epack install collector github@^1.0      Install with caret constraint
+  epack install collector github@^0.4      Install with caret constraint
   epack install collector github --dry-run Preview what would be installed`,
 		Args: cobra.ExactArgs(1),
 		RunE: runInstallCollector,
@@ -187,7 +187,7 @@ Version constraints:
 
 Examples:
   epack install remote locktivity           Install latest version
-  epack install remote locktivity@^1.0      Install with caret constraint
+  epack install remote locktivity@^0.3      Install with caret constraint
   epack install remote locktivity --dry-run Preview what would be installed`,
 		Args: cobra.ExactArgs(1),
 		RunE: runInstallRemote,
@@ -258,6 +258,19 @@ func runInstallComponent(cmd *cobra.Command, args []string, inst componentInstal
 	ctx := cmd.Context()
 	out := getOutput(cmd)
 	kind := inst.kind
+	if installComponentRefresh && installComponentNoRefresh {
+		return &exitError{
+			Exit:    exitcode.General,
+			Message: "cannot combine --refresh with --no-refresh",
+		}
+	}
+	if out.IsJSON() && installComponentDryRun {
+		return &exitError{
+			Exit:    exitcode.General,
+			Message: "--dry-run has no JSON output; run it without --json to see what would be installed",
+		}
+	}
+	progress := progressOutput{out}
 
 	parsed, err := parseInstallArgument(args[0])
 	if err != nil {
@@ -266,7 +279,7 @@ func runInstallComponent(cmd *cobra.Command, args []string, inst componentInstal
 	if err := ensureInstallProject(); err != nil {
 		return err
 	}
-	if err := refreshInstallCatalog(ctx, out); err != nil {
+	if err := refreshInstallCatalog(ctx, progress); err != nil {
 		return err
 	}
 
@@ -275,7 +288,7 @@ func runInstallComponent(cmd *cobra.Command, args []string, inst componentInstal
 		return err
 	}
 
-	toInstall, err := resolveInstallDependencies(out, inst, kind, cat, parsed)
+	toInstall, err := resolveInstallDependencies(progress, inst, kind, cat, parsed)
 	if err != nil {
 		return err
 	}
@@ -286,8 +299,11 @@ func runInstallComponent(cmd *cobra.Command, args []string, inst componentInstal
 
 	newComponents := filterNewComponents(components)
 	if len(newComponents) == 0 {
-		out.Print("%s %q is already installed\n\n", kind.Title(), parsed.Name)
-		out.Print("To update: epack update %s\n", parsed.Name)
+		progress.Print("%s %q is already installed\n\n", kind.Title(), parsed.Name)
+		printInstalledVersionHint(progress, kind, parsed)
+		if out.IsJSON() {
+			return printInstallJSON(out, nil, nil)
+		}
 		return nil
 	}
 
@@ -297,8 +313,82 @@ func runInstallComponent(cmd *cobra.Command, args []string, inst componentInstal
 	return installAndSyncComponents(ctx, out, inst, kind, newComponents)
 }
 
+// printInstalledVersionHint says how to move an installed component to
+// another version. epack update stays inside the version epack.yaml sets, so
+// it never moves an exact pin, and install doesn't apply an @version to a
+// component that is already in epack.yaml.
+func printInstalledVersionHint(out installOutput, kind componentKind, parsed *resolve.ParsedComponent) {
+	source := configuredSource(kind, parsed.Name)
+	_, configured, _ := strings.Cut(source, "@")
+	if !parsed.IsLatest() && !sameConstraint(parsed.Constraint, configured) {
+		if source != "" {
+			out.Print("%s@%s was not applied. epack.yaml has %s\n", parsed.Name, parsed.Constraint, source)
+		} else {
+			out.Print("%s@%s was not applied. %s is already in epack.yaml\n", parsed.Name, parsed.Constraint, parsed.Name)
+		}
+		out.Print("To change it, edit its source in epack.yaml, then run epack update %s\n", parsed.Name)
+		return
+	}
+	if c, err := semver.ParseConstraint(configured); err == nil && c.Type == semver.ConstraintExact {
+		out.Print("%s is pinned to %s in epack.yaml. Change it to a range such as @%s, then run epack update %s\n",
+			parsed.Name, configured, suggestedRange(c), parsed.Name)
+		return
+	}
+	out.Print("To update: epack update %s\n", parsed.Name)
+}
+
+// configuredSource returns the source epack.yaml sets for the component, or
+// "" when the config can't be read or the component has no source.
+func configuredSource(kind componentKind, name string) string {
+	cfg, err := config.Load(installComponentConfigPath)
+	if err != nil {
+		return ""
+	}
+	switch kind {
+	case kindTool:
+		return cfg.Tools[name].Source
+	case kindCollector:
+		return cfg.Collectors[name].Source
+	case kindRemote:
+		return cfg.Remotes[name].Source
+	}
+	return ""
+}
+
+func sameConstraint(a, b string) bool {
+	ca, errA := semver.ParseConstraint(a)
+	cb, errB := semver.ParseConstraint(b)
+	if errA != nil || errB != nil {
+		return a == b
+	}
+	ca.Raw, cb.Raw = "", ""
+	return *ca == *cb
+}
+
+// suggestedRange returns a range that admits newer releases of an exact pin
+// within its minor version, or within its major version from 1.0 on.
+func suggestedRange(c *semver.Constraint) string {
+	if c.Major == 0 && c.Minor == 0 {
+		// ^0.0 admits only 0.0.0.
+		return "~0.0"
+	}
+	return fmt.Sprintf("^%d.%d", c.Major, c.Minor)
+}
+
 type installOutput interface {
 	Print(format string, args ...interface{})
+}
+
+// progressOutput prints progress lines to stdout, or to stderr under --json
+// so stdout carries only the JSON document.
+type progressOutput struct{ out *output.Writer }
+
+func (p progressOutput) Print(format string, args ...interface{}) {
+	if p.out.IsJSON() {
+		p.out.Notice(format, args...)
+		return
+	}
+	p.out.Print(format, args...)
 }
 
 func parseInstallArgument(arg string) (*resolve.ParsedComponent, error) {
@@ -393,7 +483,7 @@ func mapResolveDependencyError(err error, kind componentKind, name string) error
 	if errors.Is(err, catalog.ErrNotFound) {
 		return &exitError{
 			Exit:    exitcode.General,
-			Message: fmt.Sprintf("%s %q not found in catalog\n\nTry: epack tool catalog search %s", kind, name, name),
+			Message: catalogNotFoundMessage(kind, name),
 		}
 	}
 	if errors.Is(err, resolve.ErrCircularDependency) {
@@ -414,6 +504,10 @@ func mapResolveDependencyError(err error, kind componentKind, name string) error
 	}
 }
 
+func catalogNotFoundMessage(kind componentKind, name string) string {
+	return fmt.Sprintf("%s %q not found in catalog\n\nTry: epack catalog search --kind %s %s", kind, name, kind, name)
+}
+
 func lookupInstallComponents(inst componentInstaller, kind componentKind, cat *catalog.Catalog, parsed *resolve.ParsedComponent, deps []resolve.ResolvedDependency) ([]componentToInstall, error) {
 	components := make([]componentToInstall, 0, len(deps))
 	for _, dep := range deps {
@@ -431,6 +525,12 @@ func lookupInstallComponents(inst componentInstaller, kind componentKind, cat *c
 		}
 
 		result, err := catalog.LookupComponentInCatalog(cat, dep.Name, kind.CatalogKind(), constraint)
+		if errors.Is(err, catalog.ErrNotFound) {
+			return nil, &exitError{
+				Exit:    exitcode.General,
+				Message: catalogNotFoundMessage(kind, dep.Name),
+			}
+		}
 		if err != nil {
 			return nil, &exitError{
 				Exit:    exitcode.General,
@@ -476,16 +576,17 @@ func printInstallDryRun(out installOutput, kind componentKind, newComponents []c
 	return nil
 }
 
-func installAndSyncComponents(ctx context.Context, out installOutput, inst componentInstaller, kind componentKind, newComponents []componentToInstall) error {
+func installAndSyncComponents(ctx context.Context, out *output.Writer, inst componentInstaller, kind componentKind, newComponents []componentToInstall) error {
+	progress := progressOutput{out}
 	if len(newComponents) == 1 {
-		out.Print("Installing %s %s...\n", kind, newComponents[0].Name)
+		progress.Print("Installing %s %s...\n", kind, newComponents[0].Name)
 	} else {
-		out.Print("\nInstalling %d %s:\n", len(newComponents), kind.Plural())
+		progress.Print("\nInstalling %d %s:\n", len(newComponents), kind.Plural())
 	}
-	if err := addInstallComponents(inst, out, newComponents); err != nil {
+	if err := addInstallComponents(inst, progress, newComponents); err != nil {
 		return err
 	}
-	filteredCfg, workDir, err := prepareInstallSync(newComponents, out)
+	filteredCfg, workDir, err := prepareInstallSync(newComponents, progress)
 	if err != nil {
 		return err
 	}
@@ -494,7 +595,7 @@ func installAndSyncComponents(ctx context.Context, out installOutput, inst compo
 		return err
 	}
 	for _, r := range lockResults {
-		out.Print("  locked %s@%s\n", r.Name, r.Version)
+		progress.Print("  locked %s@%s\n", r.Name, r.Version)
 	}
 	syncResults, err := syncInstallComponents(ctx, workDir, filteredCfg)
 	if err != nil {
@@ -502,8 +603,11 @@ func installAndSyncComponents(ctx context.Context, out installOutput, inst compo
 	}
 	for _, r := range syncResults {
 		if r.Installed {
-			out.Print("  installed %s@%s\n", r.Name, r.Version)
+			progress.Print("  installed %s@%s\n", r.Name, r.Version)
 		}
+	}
+	if out.IsJSON() {
+		return printInstallJSON(out, lockResults, syncResults)
 	}
 	printInstallSummary(out, kind, newComponents, workDir)
 	return nil
@@ -556,9 +660,9 @@ func prepareInstallSync(newComponents []componentToInstall, out installOutput) (
 }
 
 func lockInstallComponents(ctx context.Context, workDir string, cfg *config.JobConfig) ([]sync.LockResult, error) {
-	locker := sync.NewLocker(workDir)
+	locker := newLocker(workDir)
 	lockResults, err := locker.Lock(ctx, cfg, sync.LockOpts{
-		Platforms: []string{platform.Key(runtime.GOOS, runtime.GOARCH)},
+		Platforms: platformsToLock("", cfg),
 	})
 	if err != nil {
 		return nil, handleComponentError(err)
@@ -567,7 +671,7 @@ func lockInstallComponents(ctx context.Context, workDir string, cfg *config.JobC
 }
 
 func syncInstallComponents(ctx context.Context, workDir string, cfg *config.JobConfig) ([]sync.SyncResult, error) {
-	syncer := sync.NewSyncer(workDir)
+	syncer := newSyncer(workDir)
 	syncResults, err := syncer.Sync(ctx, cfg, sync.SyncOpts{
 		SkipStaleEntryCheck: true,
 	})

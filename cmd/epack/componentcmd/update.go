@@ -61,13 +61,14 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	locker := sync.NewLocker(workDir)
+	locker := newLocker(workDir)
 
+	// The locker also keeps the platforms the lockfile already has.
 	opts := sync.LockOpts{
-		// Update preserves existing platforms
+		Platforms: platformsToLock("", cfg),
 	}
 
-	out.Print("Updating dependencies...\n")
+	progressOutput{out}.Print("Updating dependencies...\n")
 
 	results, err := locker.Lock(ctx, cfg, opts)
 	if err != nil {
@@ -81,15 +82,17 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		})
 	}
 
+	changed := false
 	for _, r := range results {
-		if r.Updated {
-			out.Print("  updated %s@%s\n", r.Name, r.Version)
-		} else {
-			out.Print("  unchanged %s@%s\n", r.Name, r.Version)
-		}
+		out.Print("  %s\n", r.Summary())
+		changed = changed || r.IsNew || r.Updated
 	}
 
-	out.Print("\nLockfile updated\n")
+	if changed {
+		out.Print("\nLockfile updated\n")
+	} else {
+		out.Print("\nNo versions changed\n")
+	}
 
 	return nil
 }

@@ -28,6 +28,7 @@ This command is idempotent and can be run multiple times safely:
   - Updates .gitignore managed block (always rewrites to current rules)
   - Creates packs/ directory with .gitkeep
   - Copies sample.epack for exploration (unless --skip-sample or exists)
+  - Creates README.md (unless one exists)
 
 Running 'epack init' twice will not fail or duplicate entries.
 
@@ -42,12 +43,12 @@ Examples:
   epack init --skip-sample # Don't include sample pack
 
 After initialization:
-  epack verify sample.epack   # Check cryptographic signature
+  epack verify sample.epack   # Check digests (the sample is unsigned)
   epack inspect sample.epack  # See metadata and sources
   vim epack.yaml             # Configure your collectors
   epack collect              # Run collection`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runInitInPlace(cmd, initSkipSample, initForce)
+			return runInitInPlace(cmd, initSkipSample, initForce, true)
 		},
 	}
 
@@ -66,7 +67,8 @@ After initialization:
 //   - Always update the managed block in .gitignore (rewrite to current rules)
 //   - Always ensure packs/.gitkeep exists
 //   - Copy sample.epack only if it doesn't exist (and --skip-sample not set)
-func runInitInPlace(cmd *cobra.Command, skipSample, force bool) error {
+//   - Run git init unless skipGit (init passes true; new . passes --skip-git)
+func runInitInPlace(cmd *cobra.Command, skipSample, force, skipGit bool) error {
 	out := getOutput(cmd)
 
 	// Get current directory
@@ -87,7 +89,7 @@ func runInitInPlace(cmd *cobra.Command, skipSample, force bool) error {
 		ProjectName:    filepath.Base(cwd),
 		TargetDir:      cwd,
 		SkipSample:     skipSample,
-		SkipGit:        true, // init doesn't run git init (directory already exists)
+		SkipGit:        skipGit,
 		Force:          force,
 		SkipConfig:     configExists && !force, // Skip config if exists and not forcing
 		AlreadyInitted: configExists && !force, // Track for output message
@@ -123,6 +125,8 @@ func printInitSuccess(out *output.Writer, result *ScaffoldResult) {
 				out.Print("    %s     Example pack to explore\n", f)
 			case gitignoreFile:
 				out.Print("    %s       Updated with epack entries\n", f)
+			case readmeFile:
+				out.Print("    %s        Quick reference\n", f)
 			case filepath.Join(packsDir, gitkeepFile):
 				out.Print("    %s/          Output directory\n", packsDir)
 			}
@@ -155,7 +159,7 @@ func printInitSuccess(out *output.Writer, result *ScaffoldResult) {
 	out.Print("%s\n", p.Bold("Next steps:"))
 
 	if hasSample {
-		out.Print("  epack verify %s        %s\n", samplePackFile, p.Dim("# Check cryptographic signature"))
+		out.Print("  epack verify %s        %s\n", samplePackFile, p.Dim("# Check digests (the sample is unsigned)"))
 		out.Print("  epack inspect %s       %s\n", samplePackFile, p.Dim("# See metadata and sources"))
 		out.Print("\n")
 	}

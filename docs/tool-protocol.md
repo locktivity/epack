@@ -38,13 +38,9 @@ EPACK_PACK=vendor.epack epack ai "What controls exist?"
 
 This follows the pattern used by kubectl (plugins), git (aliases), and gh (extensions).
 
-**Explicit dispatch:** For tools not in `epack.yaml`, or when you need the full namespace:
+**Through `epack tool`:** `epack tool <name>` runs the same configured tools by name. The `tool` namespace avoids collision with core commands.
 
-```bash
-epack tool <name> --pack <pack> [tool-flags]
-```
-
-The `tool` namespace avoids collision with core commands. Pack paths must be specified via `--pack` or `EPACK_PACK`; positional pack arguments are not supported.
+Every tool must be configured under `tools:` in `epack.yaml` and locked with `epack lock`. The wrapper refuses a tool that isn't, with exit code 13.
 
 ### Wrapper Flags
 
@@ -286,9 +282,9 @@ Tools should use these exit codes:
 - `3`: Missing dependencies
 - `4-9`: Tool-specific errors (reserved for tool use)
 
-Tool exit codes 1-9 are "soft" failures - the wrapper exit code is 0 but `result.json` records the tool's exit code in `tool_exit_code`. This allows tools to signal application-level issues while indicating the tool itself ran successfully.
+Tool exit codes 1-9 pass through: `epack tool` exits with the tool's code, and `result.json` records it in `tool_exit_code`.
 
-Tool exit codes ≥10 are normalized to wrapper exit code 1 to avoid collision with wrapper codes.
+Tool exit codes ≥10 are normalized to wrapper exit code 1 to avoid collision with wrapper codes. `result.json` still records the tool's own code in `tool_exit_code`.
 
 ### Wrapper Exit Codes (10-19)
 
@@ -296,7 +292,7 @@ These codes indicate wrapper pre-execution failures (tool never ran):
 - `10`: Tool not found
 - `11`: Tool verification failed (digest mismatch)
 - `12`: Pack verification failed
-- `13`: Lockfile missing or invalid
+- `13`: `epack.yaml` or lockfile missing or invalid, or the tool isn't configured or locked
 - `14`: Run directory creation failed
 - `15`: Config file write failed
 - `16`: Pack required but not provided
@@ -541,7 +537,7 @@ tools:
 - `epack collect` - Auto-lock, sync, run collectors, build pack
 - `epack collector run` - Run collectors and build pack
 - `epack <tool-name> [flags]` - Run a configured tool (top-level)
-- `epack tool <name> [flags]` - Run any tool (explicit dispatch)
+- `epack tool <name> [flags]` - Run a configured tool by name
 - `epack tool list` - List available tools
 - `epack tool info <name>` - Show tool details
 - `epack tool catalog search` - Search tool catalog

@@ -116,10 +116,10 @@ epack catalog search github
 epack install collector github
 
 # Install a utility (user-scoped, global)
-epack utility install viewer
+epack utility install <name>
 
 # Run an installed utility
-epack utility viewer evidence.epack
+epack utility <name> evidence.epack
 ```
 
 ## When to Use epack

@@ -3,7 +3,9 @@
 package utilitycmd
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 
 	"github.com/locktivity/epack/internal/catalog"
 	"github.com/locktivity/epack/internal/catalog/resolve"
@@ -21,6 +23,9 @@ var (
 	insecureSkipVerify   bool
 	insecureTrustOnFirst bool
 )
+
+// newUtilitySyncer is replaced in tests to install without the network.
+var newUtilitySyncer = userconfig.NewUtilitySyncer
 
 func newInstallCommand() *cobra.Command {
 	return newInstallCommandWithUse("install <name>[@version]", "epack utility install")
@@ -45,28 +50,30 @@ Utilities are user-global tools (not project dependencies). They are stored
 in ~/.epack/ and can be run with "epack utility <name>".
 
 Version constraints:
-  viewer          Use latest version
-  viewer@latest   Same as above
-  viewer@^1.0     Caret: >=1.0.0 <2.0.0
-  viewer@~1.2     Tilde: >=1.2.0 <1.3.0
-  viewer@v1.2.3   Exact version
+  <name>          Use latest version
+  <name>@latest   Same as above
+  <name>@^1.0     Caret: >=1.0.0 <2.0.0
+  <name>@~1.2     Tilde: >=1.2.0 <1.3.0
+  <name>@v1.2.3   Exact version
+
+Find published utilities with 'epack catalog search --kind utility'.
 
 EXAMPLES
 
   # Install from catalog
-  %s viewer
+  %s <name>
 
   # Install specific version
-  %s viewer@v1.0.0
+  %s <name>@v1.0.0
 
   # Preview what would be installed
-  %s viewer --dry-run
+  %s <name> --dry-run
 
   # Refresh catalog before lookup
-  %s viewer --refresh
+  %s <name> --refresh
 
   # Install without Sigstore verification (NOT RECOMMENDED)
-  %s viewer --insecure-skip-verify`, examplePrefix, examplePrefix, examplePrefix, examplePrefix, examplePrefix),
+  %s <name> --insecure-skip-verify`, examplePrefix, examplePrefix, examplePrefix, examplePrefix, examplePrefix),
 		Args: cobra.ExactArgs(1),
 		RunE: runInstallUtility,
 	}
@@ -79,14 +86,25 @@ EXAMPLES
 		"Skip Sigstore signature verification (NOT RECOMMENDED)")
 	cmd.Flags().BoolVar(&insecureTrustOnFirst, "insecure-trust-on-first", false,
 		"Trust digest without Sigstore verification (NOT RECOMMENDED)")
+	_ = cmd.Flags().MarkDeprecated("insecure-trust-on-first", "use --insecure-skip-verify instead")
 
 	return cmd
 }
 
 func runInstallUtility(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
+	jsonOut, _ := cmd.Flags().GetBool("json")
+	if jsonOut && installDryRun {
+		return fmt.Errorf("--dry-run has no JSON output; run it without --json to see what would be installed")
+	}
 	if err := validateInstallFlags(); err != nil {
 		return err
+	}
+	stdout := cmd.OutOrStdout()
+	// Under --json, stdout carries only the JSON document.
+	progress := stdout
+	if jsonOut {
+		progress = cmd.ErrOrStderr()
 	}
 
 	// Parse the argument (name or name@version)
@@ -102,7 +120,7 @@ func runInstallUtility(cmd *cobra.Command, args []string) error {
 
 	// Refresh catalog if requested or missing
 	if installRefresh || !catalog.Exists() {
-		fmt.Println("Refreshing catalog...")
+		_, _ = fmt.Fprintln(progress, "Refreshing catalog...")
 		_, err := catalog.FetchCatalog(ctx, catalog.FetchOptions{})
 		if err != nil {
 			return fmt.Errorf("fetching catalog: %w", err)
@@ -132,20 +150,20 @@ func runInstallUtility(cmd *cobra.Command, args []string) error {
 
 	// Dry run: just show what would happen
 	if installDryRun {
-		fmt.Printf("\nWould install:\n")
-		fmt.Printf("  + %s\n", parsed.Name)
-		fmt.Printf("\nSource: %s\n", source)
+		_, _ = fmt.Fprintf(stdout, "\nWould install:\n")
+		_, _ = fmt.Fprintf(stdout, "  + %s\n", parsed.Name)
+		_, _ = fmt.Fprintf(stdout, "\nSource: %s\n", source)
 		if component.Description != "" {
-			fmt.Printf("Description: %s\n", component.Description)
+			_, _ = fmt.Fprintf(stdout, "Description: %s\n", component.Description)
 		}
-		fmt.Printf("\nRun without --dry-run to install.\n")
+		_, _ = fmt.Fprintf(stdout, "\nRun without --dry-run to install.\n")
 		return nil
 	}
 
 	// Install the utility
-	fmt.Printf("Installing %s...\n", parsed.Name)
+	_, _ = fmt.Fprintf(progress, "Installing %s...\n", parsed.Name)
 
-	syncer := userconfig.NewUtilitySyncer()
+	syncer := newUtilitySyncer()
 	result, err := syncer.Install(ctx, parsed.Name, source, userconfig.InstallOpts{
 		Secure: userconfig.SecureInstallOptions{},
 		Unsafe: userconfig.UnsafeInstallOverrides{
@@ -157,15 +175,38 @@ func runInstallUtility(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("installing utility: %w", err)
 	}
 
-	if result.Verified {
-		fmt.Printf("Installed %s@%s (verified)\n", result.Name, result.Version)
-	} else {
-		fmt.Printf("Installed %s@%s (UNVERIFIED)\n", result.Name, result.Version)
+	if jsonOut {
+		return printUtilityInstallJSON(stdout, result)
 	}
-	fmt.Printf("Path: %s\n", result.Path)
-	fmt.Printf("\nRun with: epack utility %s\n", parsed.Name)
+	if result.Verified {
+		_, _ = fmt.Fprintf(stdout, "Installed %s@%s (verified)\n", result.Name, result.Version)
+	} else {
+		_, _ = fmt.Fprintf(stdout, "Installed %s@%s (UNVERIFIED)\n", result.Name, result.Version)
+	}
+	_, _ = fmt.Fprintf(stdout, "Path: %s\n", result.Path)
+	_, _ = fmt.Fprintf(stdout, "\nRun with: epack utility %s\n", parsed.Name)
 
 	return nil
+}
+
+type utilityInstallJSON struct {
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Platform string `json:"platform"`
+	Path     string `json:"path"`
+	Verified bool   `json:"verified"`
+}
+
+func printUtilityInstallJSON(w io.Writer, result *userconfig.InstallResult) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(utilityInstallJSON{
+		Name:     result.Name,
+		Version:  result.Version,
+		Platform: result.Platform,
+		Path:     result.Path,
+		Verified: result.Verified,
+	})
 }
 
 // buildSourceString constructs the source string from a catalog component.

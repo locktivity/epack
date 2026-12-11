@@ -54,6 +54,18 @@ func TestExecutionPolicyEnforce(t *testing.T) {
 	}
 }
 
+// Frozen mode never runs a component installed with --insecure-skip-verify,
+// so asking to allow one under --frozen is refused instead of dropped.
+func TestExecutionPolicyEnforce_FrozenRefusesAllowUnverified(t *testing.T) {
+	err := ExecutionPolicy{Frozen: true, AllowUnverified: true}.Enforce()
+	if err == nil || err.Error() != "--insecure-allow-unverified cannot be used with --frozen" {
+		t.Fatalf("Enforce() = %v, want --insecure-allow-unverified refused with --frozen", err)
+	}
+	if err := (ExecutionPolicy{AllowUnverified: true}).Enforce(); err != nil {
+		t.Fatalf("Enforce() outside --frozen = %v, want nil", err)
+	}
+}
+
 func TestValidateRemoteExecutionCompatibility(t *testing.T) {
 	if err := ValidateRemoteExecution(true, true); err == nil {
 		t.Fatal("expected error from compatibility wrapper")

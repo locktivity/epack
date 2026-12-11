@@ -47,6 +47,33 @@ func TestRunAndBuild_RejectsIncompatibleSecurityFlags(t *testing.T) {
 	}
 }
 
+// Under --frozen, a collector installed with --insecure-skip-verify never
+// runs, so --insecure-allow-unverified used to be dropped silently and the
+// run failed only when it reached that collector.
+func TestFrozenRefusesAllowUnverifiedBeforeRunning(t *testing.T) {
+	frozen := SecureRunOptions{Frozen: true}
+	unverified := UnsafeOverrides{AllowUnverifiedInstall: true}
+	for name, run := range map[string]func() error{
+		"collect": func() error {
+			_, err := Collect(context.Background(), nil, CollectOpts{Secure: frozen, Unsafe: unverified})
+			return err
+		},
+		"collector run": func() error {
+			_, err := RunAndBuild(context.Background(), nil, RunAndBuildOpts{Secure: frozen, Unsafe: unverified})
+			return err
+		},
+		"runner": func() error {
+			_, err := NewRunner(t.TempDir()).Run(context.Background(), &config.JobConfig{}, RunOptions{Secure: frozen, Unsafe: unverified})
+			return err
+		},
+	} {
+		err := run()
+		if err == nil || !strings.Contains(err.Error(), "--insecure-allow-unverified cannot be used with --frozen") {
+			t.Errorf("%s: error = %v, want --insecure-allow-unverified refused with --frozen", name, err)
+		}
+	}
+}
+
 func TestManagedCredentialRefsForCollectors(t *testing.T) {
 	collectors := map[string]config.CollectorConfig{
 		"github": {
