@@ -70,6 +70,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   artifacts `Extract` would write, and the `pack/builder` package adds
   `ExpandFileSource`, which returns the files and pack paths a source adds,
   and `ValidateStream`, which reports whether `Build` accepts a stream
+- `collector-ci.yaml` no longer runs a collector's checks twice for a
+  release. A run that passes uploads an artifact named for the tree it
+  tested, and on a tag the checks skip when a passed run in the same
+  repository tested the tag's tree, as the pull request behind a merge
+  commit did. The job that calls the workflow needs `actions: read` for the
+  lookup; without it the checks run as before. The collector scaffold's
+  `ci.yaml` grants it
 
 ### BUG FIXES
 
