@@ -104,8 +104,14 @@ func TestSyncerValidateAlignment(t *testing.T) {
 	var e *errors.Error
 	if !stderrors.As(err, &e) {
 		t.Errorf("expected *errors.Error, got %T", err)
-	} else if e.ExitCode() != exitcode.LockInvalid {
-		t.Errorf("ExitCode = %d, want %d", e.ExitCode(), exitcode.LockInvalid)
+	} else {
+		if e.ExitCode() != exitcode.LockInvalid {
+			t.Errorf("ExitCode = %d, want %d", e.ExitCode(), exitcode.LockInvalid)
+		}
+		// epack collector lock does not exist.
+		if want := "Run 'epack lock' to update the lockfile"; e.Hint != want {
+			t.Errorf("Hint = %q, want %q", e.Hint, want)
+		}
 	}
 
 	// Lockfile has collector not in config
@@ -642,8 +648,13 @@ func TestSyncerFrozenNoNetwork(t *testing.T) {
 	var e *errors.Error
 	if !stderrors.As(err, &e) {
 		t.Errorf("expected *errors.Error, got %T", err)
-	} else if e.ExitCode() != exitcode.MissingBinary {
-		t.Errorf("ExitCode = %d, want %d", e.ExitCode(), exitcode.MissingBinary)
+	} else {
+		if e.ExitCode() != exitcode.MissingBinary {
+			t.Errorf("ExitCode = %d, want %d", e.ExitCode(), exitcode.MissingBinary)
+		}
+		if want := "Run 'epack sync --locked' to install exactly the locked versions"; e.Hint != want {
+			t.Errorf("Hint = %q, want %q", e.Hint, want)
+		}
 	}
 }
 

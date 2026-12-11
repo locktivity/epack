@@ -45,7 +45,9 @@ In frozen mode (--frozen), this command:
   3. Runs all collectors
   4. Builds an evidence pack
 
-Use frozen mode in CI to ensure reproducible builds.
+In CI, run 'epack sync --locked' on a clean machine, then
+'epack collect --frozen'. --frozen only checks collectors that are already
+installed and never downloads, so on its own it fails on a fresh machine.
 
 Platforms:
   Specify platforms to lock in epack.yaml:
@@ -55,8 +57,11 @@ Platforms:
 
 Examples:
   epack collect                        # Auto-lock, sync, run, build
-  epack collect --frozen               # CI mode: strict verification
-  epack collect -c epack.yaml          # Use specific config file`,
+  epack collect --frozen               # Verify only: no lock, no downloads
+  epack collect -c epack.yaml          # Use specific config file
+
+  # CI on a clean machine: install the locked versions, then collect
+  epack sync --locked && epack collect --frozen`,
 		RunE: runCollect,
 	}
 
@@ -136,15 +141,26 @@ func runCollect(cmd *cobra.Command, args []string) error {
 	return printCollectResults(out, result, duration)
 }
 
+// progressPrinter returns where collect and collector run print their
+// progress lines: stdout, or stderr under --json so stdout carries only the
+// JSON document. A failed run prints no JSON, so its lines must stay visible.
+func progressPrinter(out *output.Writer) func(format string, args ...interface{}) {
+	if out.IsJSON() {
+		return out.Notice
+	}
+	return out.Print
+}
+
 // printCollectProgress prints the progress information from collection.
 func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowResult, frozen bool) {
 	if result == nil {
 		return
 	}
+	write := progressPrinter(out)
 
 	// Print lock results (non-frozen mode only)
 	if len(result.LockResults) > 0 {
-		out.Print("Locking collectors...\n")
+		write("Locking collectors...\n")
 		for _, r := range result.LockResults {
 			status := "locked"
 			if r.Updated {
@@ -152,7 +168,7 @@ func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowR
 			} else if r.IsNew {
 				status = "added"
 			}
-			out.Print("  %s %s@%s\n", status, r.Name, r.Version)
+			write("  %s %s@%s\n", status, r.Name, r.Version)
 		}
 	}
 
@@ -161,9 +177,9 @@ func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowR
 		if r.Skipped {
 			// External collector, skip
 		} else if r.Installed {
-			out.Print("  installed %s@%s\n", r.Name, r.Version)
+			write("  installed %s@%s\n", r.Name, r.Version)
 		} else if r.Verified {
-			out.Print("  verified %s@%s\n", r.Name, r.Version)
+			write("  verified %s@%s\n", r.Name, r.Version)
 		}
 	}
 
@@ -171,7 +187,7 @@ func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowR
 
 	// Remind user to commit lockfile if it was updated
 	if result.LockfileUpdated {
-		out.Print("\nLockfile was updated. Remember to commit %s\n", lockfile.FileName)
+		write("\nLockfile was updated. Remember to commit %s\n", lockfile.FileName)
 	}
 }
 
@@ -179,21 +195,22 @@ func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowR
 // whose collect config key lists a kind it never wrote, it adds a warning,
 // since that kind is usually a typo or one the collector does not write.
 func printCollectorResults(out *output.Writer, results []collector.RunResult) {
+	write := progressPrinter(out)
 	for _, r := range results {
 		if !r.Success {
-			out.Print("  FAILED %s: %v\n", r.Collector, r.Error)
+			write("  FAILED %s: %v\n", r.Collector, r.Error)
 			continue
 		}
-		out.Print("  collected %s\n", r.Collector)
+		write("  collected %s\n", r.Collector)
 		for _, kind := range collector.UnmatchedKinds(r) {
-			out.Print("    warning: collect lists %s, which %s never wrote\n", kind, r.Collector)
+			write("    warning: collect lists %s, which %s never wrote\n", kind, r.Collector)
 		}
 	}
 }
 
 // printCollectResults prints the final results of collection.
 func printCollectResults(out *output.Writer, result *collector.CollectWorkflowResult, duration time.Duration) error {
-	out.Print("Building evidence pack...\n")
+	progressPrinter(out)("Building evidence pack...\n")
 
 	// Output results
 	if out.IsJSON() {

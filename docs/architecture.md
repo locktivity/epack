@@ -318,11 +318,13 @@ epack policy --pack vendor.epack
 EPACK_PACK=vendor.epack epack ai "What is the audit scope?"
 ```
 
-**Explicit dispatch:** For tools not in `epack.yaml`:
+**Through `epack tool`:** `epack tool <name>` runs the same configured tools by name, which reaches a tool whose name clashes with an epack command:
 
 ```bash
 epack tool <name> --pack <path> [tool-flags]
 ```
+
+Every tool must be configured under `tools:` in `epack.yaml` and locked with `epack lock`. The wrapper refuses a tool that isn't, with exit code 13.
 
 ### Wrapper Flags
 

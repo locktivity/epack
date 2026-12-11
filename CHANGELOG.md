@@ -9,6 +9,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### UPGRADE NOTES
 
+- Remotes in epack.yaml no longer have `verify.pack` and `verify.strict`.
+  Nothing read them, and push always checks pack integrity. Files that
+  still set them load as before
+- `epack key create`, `list` and `rotate` with no remote argument, in a
+  project with several remotes, fail and ask for the remote. They used to
+  fall back to the remote last signed in to
+
+### BUG FIXES
+
+- `epack push --detach` and `epack pull --detach` run the background command
+  in the folder you ran them from, so relative pack and `--output` paths name
+  the same files as in the foreground. They used to run it in the project
+  root, where the job failed, pushed another pack with the same name, or
+  wrote the pulled pack somewhere else
+- Detached jobs record how they ended. `epack jobs` shows them as completed
+  or failed with the exit code and error, and `epack jobs --clean` removes
+  them after 24 hours. A job whose process ended without recording a result
+  shows as failed. Jobs used to stay running forever
+- `epack push --detach` and `epack pull --detach` pass every flag you gave to
+  the background command, including `--insecure-allow-unpinned` and global
+  flags such as `--verbose`. They used to drop any flag outside a fixed list,
+  so the job could fail where the same command worked in the foreground
+- `epack push`, `pull`, `remote login`, `remote clone`, `remote update` and
+  `key` mark the step that failed with ✗ and its name. `push` and `pull` used
+  to print ✓ for that step before the error
+- `epack push --dry-run` checks the pack's integrity, as `push` does, and
+  exits 2 for a pack that fails. It used to say a tampered pack would push
+- `epack push` exits 2 for a pack that can't be opened or fails its
+  integrity check, and `epack pull` exits 2 when the downloaded pack doesn't
+  match its digest or fails its integrity check, as their help says. Both
+  used to exit 1
+- `epack remote whoami` tells a signed-out user to run
+  `epack remote login <name>`. It used to point at `epack push`. With
+  several remotes it adds one line when any of them is signed out
+- `epack key list` and `epack key rotate` name their own subcommand when
+  asking which remote to use. They used to suggest `epack key create`
+- `epack remote report-lock --help` lists `check` among the `--reason`
+  values, from the same list the command accepts
+- `epack jobs <id>` shows Started and Finished in local time with the zone,
+  such as `2026-12-10 10:23:37 EST`, and `epack jobs` does the same for jobs
+  older than a week. It used to show UTC without saying so, while the job ID
+  uses local time. `--json` still gives UTC
+- `epack remote key create` creates the folders the key goes in when they're
+  missing, such as `~/.epack` on a new machine. It used to fail with
+  "opening base directory"
+
+## [0.14.2] - 2026-12-10
+
+### UPGRADE NOTES
+
 - A collector, tool or remote adapter installed with
   `epack sync --insecure-skip-verify` keeps its insecure-install marker
   until a later sync downloads it again and its Sigstore check passes.
@@ -79,12 +129,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prompt, `shadow` leaves account values out of the log, and `epack run`
   skips the secret store and signing in the browser, which before happened
   only under `CI`, `GITHUB_ACTIONS` and `GITLAB_CI`
-- Remotes in epack.yaml no longer have `verify.pack` and `verify.strict`.
-  Nothing read them, and push always checks pack integrity. Files that
-  still set them load as before
-- `epack key create`, `list` and `rotate` with no remote argument, in a
-  project with several remotes, fail and ask for the remote. They used to
-  fall back to the remote last signed in to
+- `epack tool` exits with a tool's own exit code from 2 to 9, and with the
+  wrapper codes for its own failures (10 not found, 11 verification failed,
+  13 lockfile missing, 16 pack required). `epack utility` exits 10 and 11
+  the same way. A script that tested for exactly 1 needs to accept these
+  codes
+- The `--json` output of `epack lock`, `update`, `sync` and `secret list`
+  uses snake_case keys: `name`, `kind`, `version`, `platforms`, `is_new`,
+  `updated`, `removed` and `kept` for lock and update; `platform`,
+  `installed`, `verified` and `skipped` for sync; `readers`, `stored_at`,
+  `approved_revision`, `needs_approval` and `reason` for secret list, and
+  `scope` (`remote`, `configuration`, `label`) and `names` for
+  `secret list --all`, which no longer prints `Revision`. Scripts that read
+  the old Go field names, such as `IsNew` or `StoredAt`, need updating
+- `epack lock`, `update` and `install` lock every platform listed under
+  `platforms:` in epack.yaml. A lockfile made on one machine now covers
+  those platforms too, so the first lock after upgrading can download more
+  binaries
+- `epack lock --keep-pins --all-platforms` fetches each kept pin's release
+  and adds the platforms the pin lacks, at its pinned version. It used to
+  leave kept pins as they were without a network call, so it now fails when
+  a pinned release can't be fetched
+- These flag pairs are refused instead of one flag being dropped:
+  `--all-platforms` with `--platform` in `epack lock` and `epack install`,
+  `--frozen` with either of them in `epack install`, `--refresh` with
+  `--no-refresh` in `epack install collector|tool|remote`, and `--frozen`
+  with `--insecure-allow-unverified` in `epack collector run`
+- `epack new .` runs `git init` unless you pass `--skip-git`, as
+  `epack new <name>` does
+- `epack tool` refuses a flag before the tool name that isn't one of epack's
+  global flags, such as `epack tool --pack x scan`, with "unknown flag". Put
+  the tool's flags after its name
+- `epack <tool> --help` and `-h`, for a tool configured in epack.yaml, print
+  the command's own help instead of passing `--help` to the tool. Use
+  `epack <tool> -- --help` for the tool's own help
+- `epack utility install --dry-run --json` and
+  `epack install utility --dry-run --json` are refused, as
+  `epack install <kind> --dry-run --json` is
+- `epack utility <name>` passes everything after the name to the utility,
+  so `epack utility <name> evidence.epack --format xlsx` works without
+  `--`. epack's own flags, including `--insecure-allow-unpinned`, must come
+  before the name
+- `epack utility install --insecure-trust-on-first` is deprecated in favor
+  of `--insecure-skip-verify`, which it has always matched. It still works
+  in this release and prints a deprecation notice
+- `epack update` prints each entry as `epack lock` does: "added" for a new
+  entry and "locked" for one that didn't move, where it used to say
+  "unchanged". It prints "Lockfile updated" only when a version was added or
+  changed, and "No versions changed" otherwise
 
 ### ENHANCEMENTS
 
@@ -104,6 +196,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   commit did. The job that calls the workflow needs `actions: read` for the
   lookup; without it the checks run as before. The collector scaffold's
   `ci.yaml` grants it
+- `collectortest.Run` under `go test -short` runs the scenarios and their
+  checks, then each operation once under a fault that fails it and once
+  under one its retry absorbs, and judges none of those runs. It skips the
+  fault matrix and the other checks that change the clean run. The
+  simulate harness's `Rules` checks one roster under `-short` and `Matrix`
+  skips. `collector-ci.yaml` runs the full suite without the race detector in its
+  `test` job and `go test -race -short` in a new `test-race` job beside it,
+  and the collector scaffold's `make test` runs both, so the race detector
+  no longer slows every one of the suite's runs
 
 ### BUG FIXES
 
@@ -212,42 +313,94 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ignore them and print terminal-style progress
 - A command group run bare or with `help`, such as `epack sdk`, no longer
   prints the daily update notice under its help
-- `epack push --detach` and `epack pull --detach` run the background command
-  in the folder you ran them from, so relative pack and `--output` paths name
-  the same files as in the foreground. They used to run it in the project
-  root, where the job failed, pushed another pack with the same name, or
-  wrote the pulled pack somewhere else
-- Detached jobs record how they ended. `epack jobs` shows them as completed
-  or failed with the exit code and error, and `epack jobs --clean` removes
-  them after 24 hours. A job whose process ended without recording a result
-  shows as failed. Jobs used to stay running forever
-- `epack push --detach` and `epack pull --detach` pass every flag you gave to
-  the background command, including `--insecure-allow-unpinned` and global
-  flags such as `--verbose`. They used to drop any flag outside a fixed list,
-  so the job could fail where the same command worked in the foreground
-- `epack push`, `pull`, `remote login`, `remote clone`, `remote update` and
-  `key` mark the step that failed with ✗ and its name. `push` and `pull` used
-  to print ✓ for that step before the error
-- `epack push --dry-run` checks the pack's integrity, as `push` does, and
-  exits 2 for a pack that fails. It used to say a tampered pack would push
-- `epack push` exits 2 for a pack that can't be opened or fails its
-  integrity check, and `epack pull` exits 2 when the downloaded pack doesn't
-  match its digest or fails its integrity check, as their help says. Both
-  used to exit 1
-- `epack remote whoami` tells a signed-out user to run
-  `epack remote login <name>`. It used to point at `epack push`. With
-  several remotes it adds one line when any of them is signed out
-- `epack key list` and `epack key rotate` name their own subcommand when
-  asking which remote to use. They used to suggest `epack key create`
-- `epack remote report-lock --help` lists `check` among the `--reason`
-  values, from the same list the command accepts
-- `epack jobs <id>` shows Started and Finished in local time with the zone,
-  such as `2026-12-10 10:23:37 EST`, and `epack jobs` does the same for jobs
-  older than a week. It used to show UTC without saying so, while the job ID
-  uses local time. `--json` still gives UTC
-- `epack remote key create` creates the folders the key goes in when they're
-  missing, such as `~/.epack` on a new machine. It used to fail with
-  "opening base directory"
+- `epack utility <name>` with `--insecure-allow-unpinned` or
+  `EPACK_INSECURE_ALLOW_UNPINNED=1` is refused in strict production mode and
+  records an audit event, as `epack tool` does. It used to run the utility
+  unverified with only a warning
+- `epack tool` and `epack utility` exit with the wrapper codes their help
+  lists, and `EPACK_ERROR_FILE` records the same code. They used to exit 1
+  for every failure
+- `epack lock`, `sync`, `update`, `install`, `collect` and `collector run`
+  with `--json` print only the JSON document on stdout. Their progress lines
+  and collect's per-collector results go to stderr, and `--quiet` hides
+  them. stdout used to start with lines like "Locking dependencies...", so
+  `jq` failed
+- `epack extract --json` and `extract --dry-run --json` print an empty list
+  when nothing matches, `epack utility list --json` prints
+  `{"utilities": []}` when nothing is installed, and `epack install` and
+  `install tool|collector|remote <name>` print `{"locked": [...], "synced":
+  [...]}` under `--json`. They used to print plain text.
+  `install <kind> --dry-run --json` fails with an error instead
+- The `epack utility list` hint names `epack utility install <name>`, which
+  takes no source
+- `epack lock`, `epack update` and `epack install collector|tool|remote`
+  lock the platforms listed under `platforms:` in epack.yaml, or this
+  machine when it lists none. They used to lock only this machine, so the
+  next `install`, `collect` or `run` locked again. `epack run --check`
+  suggests `epack lock` instead of `epack lock --all-platforms`
+- `epack install --all-platforms` and `epack install --platform` lock the
+  platforms they name even when the lockfile is current, and keep each
+  pinned version. They used to change nothing unless install had another
+  reason to lock
+- Flag pairs where epack dropped one flag without a word are refused, as
+  the upgrade notes list
+- `epack new .` honors `--skip-sample`, `--force` and `--skip-git`, and runs
+  `git init` as `epack new <name>` does. It used to ignore all three flags
+  and never ran `git init`
+- `epack tool --help` and `epack tool -h` print help, and global flags
+  before the tool name, such as `epack --no-color tool <name>`, work. Both
+  used to fail with "invalid tool name". Arguments after the tool name
+  still go to the tool untouched
+- Hints for collectors name `epack lock` and `epack sync`, and the
+  missing-lockfile hint says `Run 'epack lock && epack sync' first`. They
+  used to name `epack collector lock` and `epack collector sync`, which
+  don't exist
+- `epack collect --help` and `epack install --help` tell CI to run
+  `epack sync --locked` on a clean machine, and the frozen-mode "not
+  installed" hint says `Run 'epack sync --locked' to install exactly the
+  locked versions`. They used to recommend `--frozen` alone, which never
+  downloads and fails on every fresh runner
+- `epack sync --insecure-skip-verify` help and warning say that only
+  Sigstore signature checks are skipped and lockfile digests are still
+  checked. Both used to say digest checks were off
+- `epack install tool|collector|remote` suggests
+  `epack catalog search --kind <kind> <name>` for a name the catalog
+  doesn't have. For an installed component it says when epack.yaml pins an
+  exact version and how to widen it, or that a requested `@version` was not
+  applied. It used to name the deprecated `epack tool catalog` for tools
+  only, suggest `epack update` for pins it never moves, and drop the
+  `@version` without a word
+- `epack update` calls a component it just locked "added". It used to call
+  it "unchanged" and always say the lockfile was updated
+- `epack tool <name>` for a tool missing from epack.yaml says
+  `tool "<name>" is not configured in <path>/epack.yaml`, hints to add it
+  under `tools:` and run `epack lock`, and writes its run record next to the
+  pack. It used to say epack.yaml was missing even when it existed, and
+  `tool --help` offered an "explicit dispatch" for unconfigured tools that
+  never worked
+- `epack utility <name> <args> --flag` passes the flag to the utility,
+  including in the help's own example. It used to fail with "unknown flag"
+- `epack tool --help` gives the real folder for runs without a pack,
+  `<state>/runs/<name>/<run-id>/`, with the state folder per platform and
+  what `--output-dir` changes. It used to give
+  `~/.local/state/epack/tools/<name>/`
+- `epack new` and `epack init` describe their files correctly: generated
+  packs are ignored by `.gitignore`, `epack verify sample.epack` checks the
+  digests of the unsigned sample, and `init` lists README.md. They used to
+  say packs were tracked and promise a signature check
+- Help examples name published components (`validate`, `github`,
+  `locktivity`) with ranges that resolve, and write utilities as `<name>`,
+  since the catalog publishes none yet. They used to name `ask`, `viewer`
+  and `exporter`, which aren't published
+- `epack <tool> --help` shows the wrapper flags, examples and exit codes for
+  a configured tool. It used to run the tool with `--help`
+- `epack utility install --json` and `epack install utility --json` print
+  the installed utility's `name`, `version`, `platform`, `path` and
+  `verified` as one JSON object, with progress on stderr. They used to print
+  plain text
+- `epack utility install` works on a machine with no `~/.epack` folder. It
+  used to fail with "creating install directory: opening base directory: no
+  such file or directory"
 
 ## [0.14.1] - 2026-12-09
 

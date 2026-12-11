@@ -253,6 +253,42 @@ func TestRunnerLoadLockfile(t *testing.T) {
 	}
 }
 
+// The hints used to name epack collector lock and epack collector sync,
+// which don't exist.
+func TestRunnerHintsNameTopLevelCommands(t *testing.T) {
+	tmpDir := t.TempDir()
+	runner := NewRunner(tmpDir)
+	cfg := &config.JobConfig{
+		Collectors: map[string]config.CollectorConfig{
+			"github": {Source: "owner/repo@v1.0.0"},
+		},
+	}
+	lf := lockfile.New()
+	lf.Collectors["github"] = lockfile.LockedCollector{Version: "v1.0.0"}
+
+	_, missingLockfile := runner.loadLockfile(cfg, RunOptions{})
+	_, notLocked := runner.resolveBinaryPath("github", cfg.Collectors["github"], lockfile.New())
+	_, notInstalled := runner.resolveBinaryPath("github", cfg.Collectors["github"], lf)
+
+	for name, tc := range map[string]struct {
+		err  error
+		hint string
+	}{
+		"missing lockfile": {missingLockfile, "Run 'epack lock && epack sync' first"},
+		"not locked":       {notLocked, "Run 'epack lock && epack sync' first"},
+		"not installed":    {notInstalled, "Run 'epack sync' to install collectors"},
+	} {
+		var e *errors.Error
+		if !stderrors.As(tc.err, &e) {
+			t.Errorf("%s: error = %v, want *errors.Error", name, tc.err)
+			continue
+		}
+		if e.Hint != tc.hint {
+			t.Errorf("%s: hint = %q, want %q", name, e.Hint, tc.hint)
+		}
+	}
+}
+
 func TestRunnerValidateFrozen(t *testing.T) {
 	platform := platform.Key(runtime.GOOS, runtime.GOARCH)
 

@@ -23,8 +23,8 @@ import (
 )
 
 // ToExit converts an error to an exit code and sanitized message.
-// It extracts the exit code from errors.Error (which implements ExitCode()).
-// Falls back to general error (exit code 1) for non-typed errors.
+// It extracts the exit code from errors.Error, then from any other error
+// with a positive ExitCode(). Falls back to general error (exit code 1).
 //
 // The returned message is always sanitized via redact.Error().
 func ToExit(err error) (msg string, code int) {
@@ -36,6 +36,16 @@ func ToExit(err error) (msg string, code int) {
 	var e *epackerrors.Error
 	if errors.As(err, &e) {
 		return redact.Error(err.Error()), e.ExitCode()
+	}
+
+	// A child process's exit status (an *exec.ExitError from go build or a
+	// hook) is in that program's own scheme, so it never becomes epack's exit
+	// code. Exited is the os.ProcessState method that tells it apart.
+	var coded interface{ ExitCode() int }
+	if errors.As(err, &coded) {
+		if _, isProcess := coded.(interface{ Exited() bool }); !isProcess && coded.ExitCode() > 0 {
+			return redact.Error(err.Error()), coded.ExitCode()
+		}
 	}
 
 	return redact.Error(err.Error()), exitcode.General

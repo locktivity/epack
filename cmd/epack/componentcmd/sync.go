@@ -59,7 +59,7 @@ See also:
 	cmd.Flags().BoolVar(&syncLocked, "locked", false,
 		"install exactly the locked versions and fail on any drift (clean-machine CI install)")
 	cmd.Flags().BoolVar(&syncInsecureSkipVerify, "insecure-skip-verify", false,
-		"skip signature and digest verification (NOT for CI use)")
+		"skip Sigstore signature verification; binaries are still checked against the lockfile digest (NOT for CI use)")
 
 	return cmd
 }
@@ -74,7 +74,7 @@ func runSync(cmd *cobra.Command, args []string) error {
 
 	// Warn about insecure mode
 	if syncInsecureSkipVerify {
-		fmt.Fprintln(os.Stderr, "WARNING: Running with --insecure-skip-verify. Signature and digest checks disabled.")
+		fmt.Fprintln(os.Stderr, "WARNING: Running with --insecure-skip-verify. Sigstore signature checks disabled. Lockfile digests are still checked.")
 	}
 
 	cfg, err := loadConfig(syncConfigPath)
@@ -87,7 +87,7 @@ func runSync(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	syncer := sync.NewSyncer(workDir)
+	syncer := newSyncer(workDir)
 
 	opts := sync.SyncOpts{
 		Secure: sync.SyncSecureOptions{
@@ -99,12 +99,13 @@ func runSync(cmd *cobra.Command, args []string) error {
 		},
 	}
 
+	progress := progressOutput{out}
 	if syncFrozen {
-		out.Print("Syncing dependencies (frozen mode)...\n")
+		progress.Print("Syncing dependencies (frozen mode)...\n")
 	} else if syncLocked {
-		out.Print("Syncing dependencies (locked mode)...\n")
+		progress.Print("Syncing dependencies (locked mode)...\n")
 	} else {
-		out.Print("Syncing dependencies...\n")
+		progress.Print("Syncing dependencies...\n")
 	}
 
 	results, err := syncer.Sync(ctx, cfg, opts)

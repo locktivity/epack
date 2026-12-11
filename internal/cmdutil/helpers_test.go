@@ -1,6 +1,7 @@
 package cmdutil
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/locktivity/epack/internal/component/config"
@@ -151,5 +152,29 @@ func TestLockfileNeedsUpdate_EntriesTheConfigNoLongerLists(t *testing.T) {
 	lf.Tools["validate"] = lockfile.LockedTool{Source: "github.com/locktivity/epack-tool-validate", Version: "v0.1.0", Platforms: pinned}
 	if !LockfileNeedsUpdate(cfg, lf, "linux/amd64", t.TempDir()) {
 		t.Error("a lockfile with a tool the config no longer lists needs an update")
+	}
+}
+
+func TestLockPlatforms_FlagThenConfigThenThisMachine(t *testing.T) {
+	configured := &config.JobConfig{Platforms: []string{"linux/arm64", "darwin/arm64"}}
+	unconfigured := &config.JobConfig{}
+
+	tests := []struct {
+		name string
+		flag []string
+		cfg  *config.JobConfig
+		want []string
+	}{
+		{"flag wins over config", []string{"linux/amd64"}, configured, []string{"linux/amd64"}},
+		{"config when no flag", nil, configured, []string{"linux/arm64", "darwin/arm64"}},
+		{"this machine when neither", nil, unconfigured, []string{"windows/amd64"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := LockPlatforms(tt.flag, tt.cfg, "windows/amd64")
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Errorf("LockPlatforms() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

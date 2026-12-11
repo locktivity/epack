@@ -158,15 +158,16 @@ type SyncUnsafeOverrides struct {
 	TrustOnFirst bool // Trust digest from lockfile without Sigstore (NOT RECOMMENDED).
 }
 
-// SyncResult contains the result of syncing a component.
+// SyncResult contains the result of syncing a component. Its JSON keys are
+// public: sync and install print it under --json.
 type SyncResult struct {
-	Name      string // Component name
-	Kind      string // "collector", "tool", "remote", "profile", "overlay", or "mapping"
-	Version   string
-	Platform  string
-	Installed bool
-	Verified  bool
-	Skipped   bool // External binary, skipped
+	Name      string `json:"name"` // Component name
+	Kind      string `json:"kind"` // "collector", "tool", "remote", "profile", "overlay", or "mapping"
+	Version   string `json:"version"`
+	Platform  string `json:"platform"`
+	Installed bool   `json:"installed"`
+	Verified  bool   `json:"verified"`
+	Skipped   bool   `json:"skipped"` // External binary, skipped
 }
 
 // DisplayName returns the formatted component name for output.
@@ -424,7 +425,7 @@ func (s *Syncer) validateCollectorAlignment(cfg *config.JobConfig, lf *lockfile.
 		if cfgCollector.Source == "" {
 			return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 				fmt.Sprintf("lockfile has %q as source-based but config declares it as external", name),
-				"Run 'epack collector lock' to update the lockfile", nil)
+				"Run 'epack lock' to update the lockfile", nil)
 		}
 	}
 	return nil
@@ -437,23 +438,23 @@ func validateCollectorConfigEntry(name string, collector config.CollectorConfig,
 		if !ok {
 			return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 				fmt.Sprintf("config declares collector %q not found in lockfile", name),
-				"Run 'epack collector lock' to update the lockfile", nil)
+				"Run 'epack lock' to update the lockfile", nil)
 		}
 		if locked.Kind == "external" {
 			return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 				fmt.Sprintf("config declares %q as source-based but lockfile has it as external", name),
-				"Run 'epack collector lock' to update the lockfile", nil)
+				"Run 'epack lock' to update the lockfile", nil)
 		}
-		if err := validateSourceAndSignerMatch("collector", name, collector.Source, locked.Source, locked.Signer, "epack collector lock"); err != nil {
+		if err := validateSourceAndSignerMatch("collector", name, collector.Source, locked.Source, locked.Signer, "epack lock"); err != nil {
 			return err
 		}
-		return ValidateVersionSatisfaction("collector", name, collector.Source, locked.Version, "epack collector lock")
+		return ValidateVersionSatisfaction("collector", name, collector.Source, locked.Version, "epack lock")
 	}
 
 	if collector.Binary != "" && ok && locked.Kind != "external" {
 		return errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 			fmt.Sprintf("config declares %q as external binary but lockfile has it as source-based", name),
-			"Run 'epack collector lock' to update the lockfile", nil)
+			"Run 'epack lock' to update the lockfile", nil)
 	}
 
 	return nil
@@ -664,7 +665,7 @@ func (s *Syncer) syncSourceComponent(ctx context.Context, name string, accessor 
 
 	if opts.Secure.Frozen {
 		return nil, errors.WithHint(errors.LockMissingPinnedArtifact, exitcode.MissingBinary,
-			fmt.Sprintf("%s %q not installed", kind, name), "Run 'epack sync' to install", nil)
+			fmt.Sprintf("%s %q not installed", kind, name), "Run 'epack sync --locked' to install exactly the locked versions", nil)
 	}
 
 	if err := s.downloadAndInstallComponent(ctx, name, kind, locked, platformEntry, installPath, installDir, opts); err != nil {
@@ -970,7 +971,7 @@ func (s *Syncer) VerifyExternalCollector(name string, cfg config.CollectorConfig
 		if opts.Secure.strict() {
 			return nil, errors.WithHint(errors.LockConfigMismatch, exitcode.LockInvalid,
 				fmt.Sprintf("external collector %q not found in lockfile", name),
-				"Run 'epack collector lock' to add external collectors", nil)
+				"Run 'epack lock' to add external collectors", nil)
 		}
 		securityaudit.Emit(securityaudit.Event{
 			Type:        securityaudit.EventUnpinnedExecution,
@@ -992,7 +993,7 @@ func (s *Syncer) VerifyExternalCollector(name string, cfg config.CollectorConfig
 		if opts.Secure.strict() {
 			return nil, errors.WithHint(errors.LockMissingPinnedArtifact, exitcode.MissingBinary,
 				fmt.Sprintf("external collector %q missing platform %s in lockfile", name, platform),
-				fmt.Sprintf("Run 'epack collector lock --platform %s' to add this platform", platform), nil)
+				fmt.Sprintf("Run 'epack lock --platform %s' to add this platform", platform), nil)
 		}
 		// Non-frozen: allow unverified external
 		securityaudit.Emit(securityaudit.Event{
@@ -1019,7 +1020,7 @@ func (s *Syncer) VerifyExternalCollector(name string, cfg config.CollectorConfig
 			})
 			return nil, errors.WithHint(errors.DigestMismatch, exitcode.DigestMismatch,
 				fmt.Sprintf("digest mismatch for external collector %q (expected %s)", name, platformEntry.Digest),
-				"External binary has changed. Run 'epack collector lock' to update", nil)
+				"External binary has changed. Run 'epack lock' to update", nil)
 		}
 	}
 	if opts.Unsafe.SkipVerify {

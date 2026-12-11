@@ -173,7 +173,7 @@ func TestFailures_KeepTheRunnerTimeout(t *testing.T) {
 func TestFailures_KeepEpackCodesAndSkipSuccesses(t *testing.T) {
 	results := []RunResult{
 		{Collector: "tls", Success: true},
-		{Collector: "github", Error: epackerrors.WithHint(epackerrors.BinaryNotFound, exitcode.MissingBinary, `collector "github" not installed`, "Run 'epack collector sync'", nil)},
+		{Collector: "github", Error: epackerrors.WithHint(epackerrors.BinaryNotFound, exitcode.MissingBinary, `collector "github" not installed`, "Run 'epack sync'", nil)},
 		{Collector: "sentry", Error: errors.New("creating collector staging dir: disk full")},
 	}
 	failures := Failures(results)

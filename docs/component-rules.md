@@ -676,7 +676,7 @@ go build -o epack-remote-minimal ./minimal-remote.go
 
 ### 8.8 CI Integration
 
-A collector on GitHub Actions can call epack's shared collector workflow, which runs its tests with `-race`, golangci-lint, a build of each release target, conformance at the epack version in `go.mod`, and govulncheck:
+A collector on GitHub Actions can call epack's shared collector workflow, which runs its tests twice in parallel, in full and with `-race -short`, golangci-lint, a build of each release target, conformance at the epack version in `go.mod`, and govulncheck:
 
 ```yaml
 jobs:
@@ -689,11 +689,13 @@ jobs:
         ./scripts/check-forbidden-data.sh
 ```
 
-Pin it to the commit of the epack release in `go.mod`, or a later commit on `main` for an input the release lacks. `checks` runs the repository's own checks after lint, one command per line. `test-timeout` sets `go test`'s timeout, 10m by default, for a test kit that runs longer under `-race`. `main-package`, `targets`, `conformance-level`, and `golangci-lint-version` override the defaults.
+Pin it to the commit of the epack release in `go.mod`, or a later commit on `main` for an input the release lacks. `checks` runs the repository's own checks after lint, one command per line. `test-timeout` sets the timeout of each `go test` run, 10m by default, for a test kit that runs longer. `main-package`, `targets`, `conformance-level`, and `golangci-lint-version` override the defaults.
 
 The `trace-map` job runs `epack sdk map --check` at the epack version in `go.mod`, which rebuilds the trace map from the collectortest suites and the source and fails when the committed one differs, naming the command that rewrites it (see [Trace map](collect-protocol.md#trace-map)). The release workflow runs CI before the SLSA build, so a tag cannot ship a stale map unless a passed run checked the same tree (see below). `trace-map` names the committed map, `docs/schema/trace-map.json` by default. A collector without one passes the job.
 
 The `surface` job runs `epack sdk surface --check` for a collector with a `docs/surface.yaml`, through `make surface` when the Makefile has that target, so the collector can pin an epack version newer than its go.mod does, and at the go.mod version otherwise (see [Surface check](collect-protocol.md#surface-check)). The check fetches each vendor API description the verdict file names by URL, pinned to a revision and a digest, so it needs no committed copy. It fails when a read operation of the description has no verdict, when a verdict is stale, or when the rendered Not Collected section or coverage reference differs from the verdicts. A collector without a `docs/surface.yaml` passes the job.
+
+A collectortest suite runs the collector hundreds of times, which the race detector slows many times over. So the `test` job runs every test without the race detector, and the `test-race` job runs them under it with `-short`. Under `-short`, `collectortest.Run` makes the scenarios' runs and their checks, then runs each operation once under a fault that fails it and once under one its retry absorbs, at its first call, and judges none of those runs. It skips the checks that change the clean run, such as the fault matrix and the field faults, which the `test` job runs in full.
 
 A run whose checks all pass uploads an artifact named `epack-tested-<tree>`, for the Git tree it tested, kept for 30 days. On a tag, the `prior` job looks for a passed run in the same repository that uploaded one for the tag's tree, and the checks skip when it finds one. A merge commit has the tree its pull request's run tested when the base branch did not move in between, so a release tagged on it builds without running the tests again. The job summary links the run it reused. The lookup reads the repository's artifacts, so the job that calls the workflow needs `actions: read`; without it, or when no passed run tested the tree, the checks run.
 

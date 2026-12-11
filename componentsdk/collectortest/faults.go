@@ -491,3 +491,33 @@ func foreignLinks(s Scenario, op string, ops, hosts map[int][]string) (Scenario,
 func selfLink(host string) *regexp.Regexp {
 	return regexp.MustCompile(`(?i)(https?:(?:\\?/){2})` + regexp.QuoteMeta(host) + `([/:?#"'<>\\\s]|$)`)
 }
+
+// raceSampleFaults names, for each kind of operation, the faults the race
+// sample injects: one the operation fails under, and for HTTP one its retry
+// absorbs.
+var raceSampleFaults = map[string][]string{
+	kindHTTP: {"500", "429-once"},
+	kindDNS:  {"servfail"},
+	kindDial: {"reset"},
+}
+
+// runRaceSample runs each operation under the faults raceSampleFaults
+// names, at its first call. It judges none of the runs; under go test -race
+// they let the race detector reach the error and retry paths.
+func (k *kit) runRaceSample() {
+	p := perturber{k: k, check: "faults"}
+	for _, op := range k.pickOps(opPick{anyKind: true}) {
+		kind := k.baselineNet.kindOf(op.Name)
+		for _, f := range Faults() {
+			if f.kind() != kind || !slices.Contains(raceSampleFaults[kind], f.Name) {
+				continue
+			}
+			pos := PositionFirst
+			if f.Transient || op.Calls < 2 {
+				pos = PositionAll
+			}
+			in := &injector{op: op.Name, fault: f, position: pos, total: op.Calls}
+			p.run(perturbation{label: op.Name + "/" + f.Name + "/" + pos, op: op.Name, wrap: in.install, reached: func() bool { return in.hitCount() > 0 }})
+		}
+	}
+}

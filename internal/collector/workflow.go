@@ -113,8 +113,9 @@ type SyncWorkflowResult struct {
 //  4. Build an evidence pack
 func Collect(ctx context.Context, cfg *config.JobConfig, opts CollectOpts) (*CollectWorkflowResult, error) {
 	if err := (securitypolicy.ExecutionPolicy{
-		Frozen:        opts.Secure.Frozen,
-		AllowUnpinned: opts.Unsafe.AllowUnpinned,
+		Frozen:          opts.Secure.Frozen,
+		AllowUnpinned:   opts.Unsafe.AllowUnpinned,
+		AllowUnverified: opts.Unsafe.AllowUnverifiedInstall,
 	}).Enforce(); err != nil {
 		return nil, err
 	}
@@ -693,8 +694,9 @@ type RunAndBuildResult struct {
 // It assumes collectors are already installed and verified.
 func RunAndBuild(ctx context.Context, cfg *config.JobConfig, opts RunAndBuildOpts) (*RunAndBuildResult, error) {
 	if err := (securitypolicy.ExecutionPolicy{
-		Frozen:        opts.Secure.Frozen,
-		AllowUnpinned: opts.Unsafe.AllowUnpinned,
+		Frozen:          opts.Secure.Frozen,
+		AllowUnpinned:   opts.Unsafe.AllowUnpinned,
+		AllowUnverified: opts.Unsafe.AllowUnverifiedInstall,
 	}).Enforce(); err != nil {
 		return nil, err
 	}

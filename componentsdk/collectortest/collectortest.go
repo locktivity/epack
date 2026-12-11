@@ -283,13 +283,27 @@ type Violation struct {
 }
 
 // Run checks the suite and reports each violation as a failing subtest.
+//
+// Under go test -short, Run makes the scenarios' runs and their checks, then
+// a race sample, and skips the checks that change the clean run, such as
+// the fault matrix. The race sample runs each operation once under a fault
+// that fails it and once under one its retry absorbs, so go test -race
+// -short reaches the error and retry paths in a fraction of the full
+// suite's time. It judges none of those runs: the full suite, run without
+// -short, does. Writing a trace map under COLLECTORTEST_MAP runs the full
+// suite either way.
 func Run(t *testing.T, s Suite) {
 	t.Helper()
-	report, err := Check(s)
+	short := testing.Short() && os.Getenv(tracemap.Env) == ""
+	report, err := check(s, short)
 	if err != nil {
 		t.Fatalf("collectortest: %v", err)
 	}
-	t.Logf("collectortest: %d runs over %d operations", report.Runs, len(report.Operations))
+	if short {
+		t.Logf("collectortest: -short made %d runs over %d operations, the scenarios and a race sample; run without -short for the full suite", report.Runs, len(report.Operations))
+	} else {
+		t.Logf("collectortest: %d runs over %d operations", report.Runs, len(report.Operations))
+	}
 	if len(report.Unmutated) > 0 {
 		t.Logf("collectortest: the sensitivity check could not change the responses of %s", strings.Join(report.Unmutated, ", "))
 	}
@@ -318,6 +332,10 @@ func Run(t *testing.T, s Suite) {
 // Check runs the suite and returns what it found. It returns an error only
 // for a suite it cannot run.
 func Check(s Suite) (*Report, error) {
+	return check(s, false)
+}
+
+func check(s Suite, short bool) (*Report, error) {
 	responseSchemas, err := validateSuite(s)
 	if err != nil {
 		return nil, err
@@ -333,6 +351,10 @@ func Check(s Suite) (*Report, error) {
 	}
 	for _, op := range k.baseline.Result.Calls.Operations {
 		k.report.Operations = append(k.report.Operations, op.Name)
+	}
+	if short {
+		k.runRaceSample()
+		return k.report, nil
 	}
 	k.runAfterBaseline()
 	if dir := os.Getenv(tracemap.Env); dir != "" && k.trace != nil {

@@ -9,12 +9,17 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/locktivity/epack/internal/cli/exitmap"
+	"github.com/locktivity/epack/internal/component/lockfile"
 	"github.com/locktivity/epack/internal/componenttypes"
+	"github.com/locktivity/epack/internal/digest"
 	"github.com/locktivity/epack/internal/dispatch"
+	"github.com/locktivity/epack/internal/platform"
 	"github.com/locktivity/epack/internal/securityaudit"
 	"github.com/locktivity/epack/internal/securitypolicy"
 	"github.com/locktivity/epack/internal/toolprotocol"
@@ -60,13 +65,9 @@ func TestDispatchTool_ToolNotFound(t *testing.T) {
 	// Try to dispatch a tool that doesn't exist and isn't in lockfile
 	err := dispatchTool(cmd, "nonexistent", []string{})
 
-	// Should return an exit error with code 10 (tool not found)
-	exitErr, ok := err.(*exitError)
-	if !ok {
-		t.Fatalf("expected *exitError, got %T: %v", err, err)
-	}
-	if exitErr.code != componenttypes.ExitLockfileMissing {
-		t.Errorf("expected exit code %d, got %d", componenttypes.ExitLockfileMissing, exitErr.code)
+	// Without epack.yaml the wrapper exits 13 (lockfile missing).
+	if _, code := exitmap.ToExit(err); code != componenttypes.ExitLockfileMissing {
+		t.Errorf("exit code = %d, want %d: %v", code, componenttypes.ExitLockfileMissing, err)
 	}
 
 	// Should have created a run directory with result.json
@@ -102,6 +103,66 @@ func TestDispatchTool_ToolNotFound(t *testing.T) {
 	if result.Errors[0].Code != componenttypes.ErrCodeLockfileError {
 		t.Errorf("error code: expected %q, got %q", componenttypes.ErrCodeLockfileError, result.Errors[0].Code)
 	}
+}
+
+// setupPinnedTool writes a project whose epack.yaml runs script as the
+// external tool scan, pinned in the lockfile by the script's digest, and
+// makes it the working directory.
+func setupPinnedTool(t *testing.T, script []byte) (binaryPath string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("verified binary execution fails closed on windows")
+	}
+	project, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	binaryPath = filepath.Join(project, "scan")
+	if err := os.WriteFile(binaryPath, script, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	config := "tools:\n  scan:\n    binary: " + binaryPath + "\n"
+	lock := "schema_version: 1\ntools:\n  scan:\n    kind: external\n    platforms:\n      " +
+		platform.Key(runtime.GOOS, runtime.GOARCH) + ":\n        digest: " + digest.FromBytes(script).String() + "\n"
+	if err := os.WriteFile(filepath.Join(project, "epack.yaml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, lockfile.FileName), []byte(lock), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Chdir(project)
+	return binaryPath
+}
+
+// Wrapper failures used to exit 1 whatever code result.json recorded.
+func TestDispatchTool_WrapperFailuresKeepTheirExitCode(t *testing.T) {
+	t.Run("binary changed after locking", func(t *testing.T) {
+		binaryPath := setupPinnedTool(t, []byte("#!/bin/sh\nexit 0\n"))
+		f, err := os.OpenFile(binaryPath, os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = f.WriteString("x")
+		_ = f.Close()
+		cmd, _ := mockCmd()
+
+		_, code := exitmap.ToExit(dispatchTool(cmd, "scan", nil))
+
+		if code != componenttypes.ExitVerifyFailed {
+			t.Errorf("exit code = %d, want %d", code, componenttypes.ExitVerifyFailed)
+		}
+	})
+	t.Run("pack required", func(t *testing.T) {
+		setupPinnedTool(t, []byte("#!/bin/sh\nexit 0\n"))
+		cmd, _ := mockCmd()
+
+		_, code := exitmap.ToExit(dispatchTool(cmd, "scan", nil))
+
+		if code != componenttypes.ExitPackRequired {
+			t.Errorf("exit code = %d, want %d", code, componenttypes.ExitPackRequired)
+		}
+	})
 }
 
 func TestParseWrapperArgs(t *testing.T) {

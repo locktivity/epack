@@ -60,16 +60,17 @@ type LockOpts struct {
 	KeepPins bool
 }
 
-// LockResult contains the result of a lock operation.
+// LockResult contains the result of a lock operation. Its JSON keys are
+// public: lock, update and install print it under --json.
 type LockResult struct {
-	Name      string // Component name (collector, tool, or remote)
-	Kind      string // "collector", "tool", "remote", "profile", "overlay", or "mapping"
-	Version   string
-	Platforms []string
-	IsNew     bool
-	Updated   bool
-	Removed   bool // Dropped because the config no longer lists it
-	Kept      bool // Pin carried over because its range still admits it
+	Name      string   `json:"name"` // Component name (collector, tool, or remote)
+	Kind      string   `json:"kind"` // "collector", "tool", "remote", "profile", "overlay", or "mapping"
+	Version   string   `json:"version"`
+	Platforms []string `json:"platforms"`
+	IsNew     bool     `json:"is_new"`
+	Updated   bool     `json:"updated"`
+	Removed   bool     `json:"removed"` // Dropped because the config no longer lists it
+	Kept      bool     `json:"kept"`    // Pin carried over because its range still admits it
 }
 
 // DisplayName returns the formatted component name for output.
@@ -527,12 +528,12 @@ func (l *Locker) lockSourceComponent(
 	updateEntry func(sourceURI, selectedTag, commit string, signer *componenttypes.LockedSigner, platforms map[string]componenttypes.LockedPlatform),
 ) (*LockResult, error) {
 	existing, exists := getExisting()
+	keepPin := opts.KeepPins && exists && pinAdmitted(kind, name, sourceRef, existing)
 	pinnedTag := ""
-	if opts.KeepPins && exists && pinAdmitted(kind, name, sourceRef, existing) {
-		if !missingRequestedPlatform(opts, existing.Platforms) {
-			result := buildSourceLockResult(name, kind, existing.Version, existing.Platforms, true, existing.Version)
-			result.Kept = true
-			return result, nil
+	if keepPin {
+		// Only the release lists every platform, so --all-platforms fetches it.
+		if !opts.AllPlatforms && !missingRequestedPlatform(opts, existing.Platforms) {
+			return keptPinResult(name, kind, existing), nil
 		}
 		pinnedTag = existing.Version
 	}
@@ -541,6 +542,12 @@ func (l *Locker) lockSourceComponent(
 		return nil, err
 	}
 	platforms := platformsToLock(resolved.platforms, existing.Platforms, exists && existing.Version != resolved.selectedTag, opts.AllPlatforms)
+	if keepPin {
+		platforms = unlockedPlatforms(platforms, existing.Platforms)
+		if len(platforms) == 0 {
+			return keptPinResult(name, kind, existing), nil
+		}
+	}
 	lockedPlatforms, signer, err := l.lockSourcePlatforms(
 		ctx, name, binaryLookupName, resolved.owner, resolved.repo, resolved.selectedTag, resolved.release, platforms, opts,
 	)
@@ -551,7 +558,7 @@ func (l *Locker) lockSourceComponent(
 		return nil, fmt.Errorf("no platforms could be locked")
 	}
 
-	mergeExistingPlatforms(lockedPlatforms, existing.Platforms, exists, opts.AllPlatforms)
+	mergeExistingPlatforms(lockedPlatforms, existing.Platforms, exists, opts.AllPlatforms && !keepPin)
 	updateEntry(BuildSourceURI(resolved.owner, resolved.repo), resolved.selectedTag, resolved.commit, signer, lockedPlatforms)
 	return buildSourceLockResult(name, kind, resolved.selectedTag, lockedPlatforms, exists, existing.Version), nil
 }
@@ -578,12 +585,26 @@ func pinAdmitted(kind, name, sourceRef string, pin lockedPin) bool {
 	return ValidateVersionSatisfaction(kind, name, sourceRef, pin.Version, "epack lock") == nil
 }
 
-// missingRequestedPlatform reports whether a kept pin lacks a platform the
-// caller asked for. Locking all platforms keeps whatever the pin carries.
-func missingRequestedPlatform(opts LockOpts, locked map[string]componenttypes.LockedPlatform) bool {
-	if opts.AllPlatforms {
-		return false
+func keptPinResult(name, kind string, pin lockedPin) *LockResult {
+	result := buildSourceLockResult(name, kind, pin.Version, pin.Platforms, true, pin.Version)
+	result.Kept = true
+	return result
+}
+
+// unlockedPlatforms returns the platforms a kept pin doesn't lock yet.
+func unlockedPlatforms(platforms []string, locked map[string]componenttypes.LockedPlatform) []string {
+	var missing []string
+	for _, plat := range platforms {
+		if _, ok := locked[plat]; !ok {
+			missing = append(missing, plat)
+		}
 	}
+	return missing
+}
+
+// missingRequestedPlatform reports whether a kept pin lacks a platform the
+// caller asked for.
+func missingRequestedPlatform(opts LockOpts, locked map[string]componenttypes.LockedPlatform) bool {
 	requested := opts.Platforms
 	if len(requested) == 0 {
 		requested = []string{platform.Key(runtime.GOOS, runtime.GOARCH)}

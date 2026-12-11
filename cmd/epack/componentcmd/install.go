@@ -3,6 +3,7 @@
 package componentcmd
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -43,7 +44,9 @@ Subcommands:
   epack install utility <name>     Install a user-global utility
 
 In non-frozen mode (default):
-  1. Locks collectors/tools/remotes if lockfile is missing or stale
+  1. Locks collectors/tools/remotes if lockfile is missing or stale, or
+     adds the platforms --all-platforms or --platform names (pinned
+     versions stay)
   2. Downloads any missing binaries for the current platform
   3. Verifies Sigstore signatures and digests
 
@@ -52,16 +55,17 @@ In frozen mode (--frozen):
   2. Verifies all binaries are installed with correct digests
   (No downloads or lockfile updates)
 
-Use frozen mode in CI to ensure reproducible builds.
+In CI, run ` + "`epack sync --locked`" + ` on a clean machine. ` + "`--frozen`" + ` only checks
+binaries that are already installed and never downloads.
 
 Examples:
   epack install                    # Lock if needed, download binaries
-  epack install tool ask           # Install a tool from catalog
+  epack install tool validate      # Install a tool from catalog
   epack install collector github   # Install a collector from catalog
   epack install remote locktivity  # Install a remote from catalog
-  epack install utility viewer     # Install a user-global utility
+  epack install utility <name>     # Install a user-global utility
   epack install --all-platforms    # Lock all platforms, download current
-  epack install --frozen           # CI: verify only, no changes
+  epack install --frozen           # Verify installed binaries, never download
 
 See also:
   epack lock      Lock dependencies without downloading
@@ -73,7 +77,7 @@ See also:
 	cmd.Flags().StringVarP(&installConfigPath, "config", "c", "epack.yaml",
 		"path to epack config file")
 	cmd.Flags().BoolVar(&installFrozen, "frozen", false,
-		"fail on any mismatch (CI mode)")
+		"verify installed binaries and fail on any mismatch; never downloads")
 	cmd.Flags().BoolVar(&installAllPlatforms, "all-platforms", false,
 		"lock all available platforms")
 	cmd.Flags().StringVar(&installPlatforms, "platform", "",
@@ -92,6 +96,10 @@ func runInstall(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	out := getOutput(cmd)
 
+	if err := validateInstallFlags(); err != nil {
+		return err
+	}
+
 	cfg, err := loadConfig(installConfigPath)
 	if err != nil {
 		return err
@@ -108,11 +116,28 @@ func runInstall(cmd *cobra.Command, args []string) error {
 	return runInstallAuto(ctx, cfg, workDir, out)
 }
 
+// validateInstallFlags refuses flag pairs where one would be dropped.
+func validateInstallFlags() error {
+	if installFrozen && installAllPlatforms {
+		return &exitError{
+			Exit:    exitcode.General,
+			Message: "cannot combine --frozen with --all-platforms; --frozen never changes the lockfile",
+		}
+	}
+	if installFrozen && installPlatforms != "" {
+		return &exitError{
+			Exit:    exitcode.General,
+			Message: "cannot combine --frozen with --platform; --frozen never changes the lockfile",
+		}
+	}
+	return validatePlatformFlags(installAllPlatforms, installPlatforms)
+}
+
 // runInstallFrozen runs in strict CI mode: no auto-lock, no downloads.
 func runInstallFrozen(ctx context.Context, cfg *config.JobConfig, workDir string, out *output.Writer) error {
-	out.Print("Installing dependencies (frozen mode)...\n")
+	progressOutput{out}.Print("Installing dependencies (frozen mode)...\n")
 
-	syncer := sync.NewSyncer(workDir)
+	syncer := newSyncer(workDir)
 
 	syncOpts := sync.SyncOpts{
 		Secure: sync.SyncSecureOptions{
@@ -123,6 +148,10 @@ func runInstallFrozen(ctx context.Context, cfg *config.JobConfig, workDir string
 	results, err := syncer.Sync(ctx, cfg, syncOpts)
 	if err != nil {
 		return handleComponentError(err)
+	}
+
+	if out.IsJSON() {
+		return printInstallJSON(out, nil, results)
 	}
 
 	for _, r := range results {
@@ -137,14 +166,17 @@ func runInstallFrozen(ctx context.Context, cfg *config.JobConfig, workDir string
 
 // runInstallAuto runs with auto-lock and auto-sync.
 func runInstallAuto(ctx context.Context, cfg *config.JobConfig, workDir string, out *output.Writer) error {
-	out.Print("Installing dependencies...\n")
+	progress := progressOutput{out}
+	progress.Print("Installing dependencies...\n")
 
 	lockfilePath := filepath.Join(workDir, lockfile.FileName)
 	platform := platform.Key(runtime.GOOS, runtime.GOARCH)
 
 	// Check if we need to lock
 	needsLock := false
+	keepPins := false
 	lockfileUpdated := false
+	var lockResults []sync.LockResult
 
 	if cfg.NeedsLocking() {
 		lf, err := lockfile.Load(lockfilePath)
@@ -159,28 +191,23 @@ func runInstallAuto(ctx context.Context, cfg *config.JobConfig, workDir string, 
 			// Check if lockfile needs updating (collectors, tools, remotes, profiles, overlays)
 			needsLock = lockfileNeedsUpdate(cfg, lf, platform, workDir)
 		}
+		// A platform flag adds platforms to a current lockfile without
+		// moving its pins to newer releases.
+		if !needsLock && (installAllPlatforms || installPlatforms != "") {
+			needsLock, keepPins = true, true
+		}
 	}
 
 	if needsLock {
-		out.Print("Locking dependencies...\n")
-		locker := sync.NewLocker(workDir)
-
-		// Determine platforms to lock
-		platforms := parseCommaSeparated(installPlatforms)
-		if installAllPlatforms {
-			platforms = nil // Let locker discover all platforms
-		} else if len(platforms) == 0 {
-			// Use config platforms or default to current
-			platforms = cfg.Platforms
-			if len(platforms) == 0 {
-				platforms = []string{platform}
-			}
-		}
+		progress.Print("Locking dependencies...\n")
+		before, _ := os.ReadFile(lockfilePath)
+		locker := newLocker(workDir)
 
 		lockOpts := sync.LockOpts{
 			AllPlatforms: installAllPlatforms,
-			Platforms:    platforms,
+			Platforms:    platformsToLock(installPlatforms, cfg),
 			Prune:        true,
+			KeepPins:     keepPins,
 		}
 
 		results, err := locker.Lock(ctx, cfg, lockOpts)
@@ -189,13 +216,15 @@ func runInstallAuto(ctx context.Context, cfg *config.JobConfig, workDir string, 
 		}
 
 		for _, r := range results {
-			out.Print("  %s\n", r.Summary())
+			progress.Print("  %s\n", r.Summary())
 		}
-		lockfileUpdated = true
+		lockResults = results
+		after, _ := os.ReadFile(lockfilePath)
+		lockfileUpdated = !bytes.Equal(before, after)
 	}
 
 	// Sync (download missing binaries)
-	syncer := sync.NewSyncer(workDir)
+	syncer := newSyncer(workDir)
 	syncOpts := sync.SyncOpts{
 		Secure: sync.SyncSecureOptions{
 			Frozen: false,
@@ -205,6 +234,10 @@ func runInstallAuto(ctx context.Context, cfg *config.JobConfig, workDir string, 
 	syncResults, err := syncer.Sync(ctx, cfg, syncOpts)
 	if err != nil {
 		return handleComponentError(err)
+	}
+
+	if out.IsJSON() {
+		return printInstallJSON(out, lockResults, syncResults)
 	}
 
 	for _, r := range syncResults {
@@ -225,4 +258,19 @@ func runInstallAuto(ctx context.Context, cfg *config.JobConfig, workDir string, 
 	}
 
 	return nil
+}
+
+// printInstallJSON prints what install locked and synced, with empty lists
+// rather than null.
+func printInstallJSON(out *output.Writer, locked []sync.LockResult, synced []sync.SyncResult) error {
+	if locked == nil {
+		locked = []sync.LockResult{}
+	}
+	if synced == nil {
+		synced = []sync.SyncResult{}
+	}
+	return out.JSON(map[string]interface{}{
+		"locked": locked,
+		"synced": synced,
+	})
 }

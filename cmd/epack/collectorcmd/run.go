@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/locktivity/epack/internal/cli/output"
 	"github.com/locktivity/epack/internal/collector"
 	"github.com/locktivity/epack/internal/componenttypes"
 	"github.com/locktivity/epack/internal/limits"
@@ -52,7 +53,7 @@ The --frozen flag enables additional checks:
   - Collectors installed with --insecure-skip-verify are rejected
 
 By default, collectors installed with --insecure-skip-verify are rejected.
-Use --insecure-allow-unverified to override (not recommended).
+Outside --frozen, --insecure-allow-unverified allows them (not recommended).
 
 Examples:
   epack collector run --config epack.yaml
@@ -70,11 +71,11 @@ Examples:
 	cmd.Flags().StringVarP(&runOutput, "output", "o", "",
 		"output pack file (default: evidence-<timestamp>.epack)")
 	cmd.Flags().BoolVar(&runInsecureAllowUnverified, "insecure-allow-unverified", false,
-		"allow running collectors installed with --insecure-skip-verify (NOT RECOMMENDED)")
+		"allow running collectors installed with --insecure-skip-verify, not with --frozen (NOT RECOMMENDED)")
 	// Support env var for insecure-allow-unpinned
 	runInsecureAllowUnpinned = componenttypes.InsecureAllowUnpinnedFromEnv()
 	cmd.Flags().BoolVar(&runInsecureAllowUnpinned, "insecure-allow-unpinned", runInsecureAllowUnpinned,
-		"allow running external collectors not pinned in lockfile (NOT RECOMMENDED)")
+		"allow running external collectors not pinned in lockfile, not with --frozen (NOT RECOMMENDED)")
 	cmd.Flags().DurationVar(&runTimeout, "timeout", time.Duration(limits.DefaultCollectorTimeout),
 		"timeout per collector execution (e.g., 30s, 2m)")
 	cmd.Flags().StringVar(&runProgress, "progress", defaultProgressMode(),
@@ -147,8 +148,12 @@ func runRun(cmd *cobra.Command, args []string) error {
 		return handleCollectorError(err)
 	}
 
-	// Print success output
-	out.Print("Building evidence pack...\n")
+	return printRunResults(out, result)
+}
+
+// printRunResults prints where the pack went.
+func printRunResults(out *output.Writer, result *collector.RunAndBuildResult) error {
+	progressPrinter(out)("Building evidence pack...\n")
 
 	if out.IsJSON() {
 		absPath, _ := filepath.Abs(result.PackPath)
@@ -166,8 +171,9 @@ func runRun(cmd *cobra.Command, args []string) error {
 
 func validateRunFlags() error {
 	if err := (securitypolicy.ExecutionPolicy{
-		Frozen:        runFrozen,
-		AllowUnpinned: runInsecureAllowUnpinned,
+		Frozen:          runFrozen,
+		AllowUnpinned:   runInsecureAllowUnpinned,
+		AllowUnverified: runInsecureAllowUnverified,
 	}).Enforce(); err != nil {
 		return err
 	}

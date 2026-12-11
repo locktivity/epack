@@ -285,14 +285,10 @@ func checkLock(cfg *config.JobConfig, workDir string, fetched bool, result *Chec
 	if fetched {
 		return
 	}
-	lockCommand := "epack lock"
-	if len(cfg.Platforms) > 0 {
-		lockCommand += " --all-platforms"
-	}
 	if !result.LockPresent {
-		result.Findings = append(result.Findings, fmt.Sprintf("no epack.lock.yaml; run %s and commit it", lockCommand))
+		result.Findings = append(result.Findings, "no epack.lock.yaml; run epack lock and commit it")
 	} else if needsLock {
-		result.Findings = append(result.Findings, fmt.Sprintf("epack.lock.yaml is behind epack.yaml; run %s and commit it", lockCommand))
+		result.Findings = append(result.Findings, "epack.lock.yaml is behind epack.yaml; run epack lock and commit it")
 	}
 }
 
