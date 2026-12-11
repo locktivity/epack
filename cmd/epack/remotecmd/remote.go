@@ -3,6 +3,7 @@
 package remotecmd
 
 import (
+	"github.com/locktivity/epack/internal/cmdutil"
 	"github.com/spf13/cobra"
 )
 
@@ -32,6 +33,7 @@ Examples:
   # Show auth status for all remotes
   epack remote whoami`,
 	}
+	cmdutil.RefuseUnknownSubcommands(cmd)
 
 	// Add subcommands
 	cmd.AddCommand(newCloneCommand())

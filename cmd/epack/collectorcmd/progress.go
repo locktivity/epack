@@ -147,9 +147,9 @@ func startTTYProgress(ctx context.Context, out *output.Writer, frozen bool, star
 				// Print completion line
 				spinner.Stop()
 				if evt.Success {
-					out.Print("%s %s done (%s)\n", out.Palette().Success(""), evt.Collector, formatDuration(evt.Duration))
+					out.Print("%s\n", out.Palette().Success(fmt.Sprintf("%s done (%s)", evt.Collector, formatDuration(evt.Duration))))
 				} else {
-					out.Print("%s %s failed (%s)\n", out.Palette().Failure(""), evt.Collector, formatDuration(evt.Duration))
+					out.Print("%s\n", out.Palette().Failure(fmt.Sprintf("%s failed (%s)", evt.Collector, formatDuration(evt.Duration))))
 				}
 				spinner = out.StartSpinnerWithContext(ctx, message)
 				updateSpinnerForActive()

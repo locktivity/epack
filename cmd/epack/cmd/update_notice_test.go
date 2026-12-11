@@ -18,6 +18,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// ciVariables are the CI systems' variables, listed apart from the output
+// package's list so a name dropped from it fails these tests.
+var ciVariables = []string{"CI", "GITHUB_ACTIONS", "GITLAB_CI", "CODEBUILD_BUILD_ID", "JENKINS_URL", "BUILDKITE", "TF_BUILD"}
+
 func TestNotifiesUpdates_LeavesOutHelpVersionCompletionAndRunnerCommands(t *testing.T) {
 	rootCmd.InitDefaultHelpCmd()
 	cases := []struct {

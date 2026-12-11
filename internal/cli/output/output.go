@@ -245,10 +245,13 @@ func (w *Writer) StartSpinnerWithContext(ctx context.Context, message string) *S
 		go s.animate()
 	} else {
 		// Non-TTY or CI mode: print the message once with optional timestamp
+		if !strings.HasSuffix(message, "...") {
+			message += "..."
+		}
 		if w.opts.CI {
-			_, _ = fmt.Fprintf(w.stdout, "[%s] %s...\n", time.Now().Format("15:04:05"), message)
+			_, _ = fmt.Fprintf(w.stdout, "[%s] %s\n", time.Now().Format("15:04:05"), message)
 		} else {
-			_, _ = fmt.Fprintf(w.stdout, "%s...\n", message)
+			_, _ = fmt.Fprintf(w.stdout, "%s\n", message)
 		}
 	}
 
@@ -303,7 +306,7 @@ func (s *Spinner) Success(message string) {
 
 	if s.stopped {
 		if !s.w.opts.Quiet && !s.w.opts.JSON {
-			s.printResult(s.w.palette.Success(""), message)
+			s.printResult(s.w.palette.Success(message))
 		}
 		return
 	}
@@ -312,18 +315,18 @@ func (s *Spinner) Success(message string) {
 
 	if s.w.isTTY && !s.w.opts.CI {
 		// Clear the spinner line and print success
-		_, _ = fmt.Fprintf(s.w.stdout, "\r\033[K%s %s\n", s.w.palette.Success(""), message)
+		_, _ = fmt.Fprintf(s.w.stdout, "\r\033[K%s\n", s.w.palette.Success(message))
 	} else {
-		s.printResult(s.w.palette.Success(""), message)
+		s.printResult(s.w.palette.Success(message))
 	}
 }
 
-// printResult prints a result message with optional CI timestamp.
-func (s *Spinner) printResult(indicator, message string) {
+// printResult prints a result line with optional CI timestamp.
+func (s *Spinner) printResult(line string) {
 	if s.w.opts.CI {
-		_, _ = fmt.Fprintf(s.w.stdout, "[%s] %s %s\n", time.Now().Format("15:04:05"), indicator, message)
+		_, _ = fmt.Fprintf(s.w.stdout, "[%s] %s\n", time.Now().Format("15:04:05"), line)
 	} else {
-		_, _ = fmt.Fprintf(s.w.stdout, "%s %s\n", indicator, message)
+		_, _ = fmt.Fprintf(s.w.stdout, "%s\n", line)
 	}
 }
 
@@ -334,7 +337,7 @@ func (s *Spinner) Fail(message string) {
 
 	if s.stopped {
 		if !s.w.opts.Quiet && !s.w.opts.JSON {
-			s.printResult(s.w.palette.Failure(""), message)
+			s.printResult(s.w.palette.Failure(message))
 		}
 		return
 	}
@@ -343,9 +346,9 @@ func (s *Spinner) Fail(message string) {
 
 	if s.w.isTTY && !s.w.opts.CI {
 		// Clear the spinner line and print failure
-		_, _ = fmt.Fprintf(s.w.stdout, "\r\033[K%s %s\n", s.w.palette.Failure(""), message)
+		_, _ = fmt.Fprintf(s.w.stdout, "\r\033[K%s\n", s.w.palette.Failure(message))
 	} else {
-		s.printResult(s.w.palette.Failure(""), message)
+		s.printResult(s.w.palette.Failure(message))
 	}
 }
 
@@ -463,12 +466,12 @@ func (p *ProgressBar) Done(message string) {
 
 	if p.w.isTTY && !p.w.opts.CI {
 		// Clear the progress bar line and print success
-		_, _ = fmt.Fprintf(p.w.stdout, "\r\033[K%s %s\n", p.w.palette.Success(""), message)
+		_, _ = fmt.Fprintf(p.w.stdout, "\r\033[K%s\n", p.w.palette.Success(message))
 	} else {
 		if p.w.opts.CI {
-			_, _ = fmt.Fprintf(p.w.stdout, "[%s] %s %s\n", time.Now().Format("15:04:05"), p.w.palette.Success(""), message)
+			_, _ = fmt.Fprintf(p.w.stdout, "[%s] %s\n", time.Now().Format("15:04:05"), p.w.palette.Success(message))
 		} else {
-			_, _ = fmt.Fprintf(p.w.stdout, "%s %s\n", p.w.palette.Success(""), message)
+			_, _ = fmt.Fprintf(p.w.stdout, "%s\n", p.w.palette.Success(message))
 		}
 	}
 }
@@ -485,12 +488,12 @@ func (p *ProgressBar) Fail(message string) {
 
 	if p.w.isTTY && !p.w.opts.CI {
 		// Clear the progress bar line and print failure
-		_, _ = fmt.Fprintf(p.w.stdout, "\r\033[K%s %s\n", p.w.palette.Failure(""), message)
+		_, _ = fmt.Fprintf(p.w.stdout, "\r\033[K%s\n", p.w.palette.Failure(message))
 	} else {
 		if p.w.opts.CI {
-			_, _ = fmt.Fprintf(p.w.stdout, "[%s] %s %s\n", time.Now().Format("15:04:05"), p.w.palette.Failure(""), message)
+			_, _ = fmt.Fprintf(p.w.stdout, "[%s] %s\n", time.Now().Format("15:04:05"), p.w.palette.Failure(message))
 		} else {
-			_, _ = fmt.Fprintf(p.w.stdout, "%s %s\n", p.w.palette.Failure(""), message)
+			_, _ = fmt.Fprintf(p.w.stdout, "%s\n", p.w.palette.Failure(message))
 		}
 	}
 }

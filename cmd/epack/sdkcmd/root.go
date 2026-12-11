@@ -5,6 +5,7 @@
 package sdkcmd
 
 import (
+	"github.com/locktivity/epack/internal/cmdutil"
 	"github.com/spf13/cobra"
 )
 
@@ -54,6 +55,7 @@ Generate sample inputs for testing:
   epack sdk mock tool                  # Sample evidence pack
   epack sdk mock collector             # Sample config and env`,
 	}
+	cmdutil.RefuseUnknownSubcommands(cmd)
 
 	cmd.AddCommand(newNewCommand())
 	cmd.AddCommand(newRunCommand())
