@@ -104,6 +104,9 @@ func Fingerprint(pub crypto.PublicKey) (string, error) {
 // owner, replacing any file already there in one step.
 func SavePrivateKey(path string, pemBytes []byte) error {
 	dir := filepath.Dir(path)
+	if err := safefile.EnsureBaseDir(filepath.Dir(dir)); err != nil {
+		return fmt.Errorf("creating %s: %w", filepath.Dir(dir), err)
+	}
 	if err := safefile.MkdirAllPrivate(filepath.Dir(dir), dir); err != nil {
 		return fmt.Errorf("creating %s: %w", dir, err)
 	}

@@ -7,18 +7,17 @@ import "github.com/locktivity/epack/internal/cli/output"
 type commandUI struct {
 	out           *output.Writer
 	spinner       *output.Spinner
+	step          string
 	progressBar   *output.ProgressBar
 	progressLabel string
 	progressFail  string
-	spinnerFail   string
 }
 
-func newCommandUI(out *output.Writer, progressLabel, progressFail, spinnerFail string) *commandUI {
+func newCommandUI(out *output.Writer, progressLabel, progressFail string) *commandUI {
 	return &commandUI{
 		out:           out,
 		progressLabel: progressLabel,
 		progressFail:  progressFail,
-		spinnerFail:   spinnerFail,
 	}
 }
 
@@ -31,6 +30,7 @@ func (u *commandUI) onStep(step string, started bool) {
 			u.progressBar = nil
 		}
 		u.spinner = u.out.StartSpinner(step)
+		u.step = step
 		return
 	}
 	if u.spinner != nil {
@@ -73,7 +73,7 @@ func (u *commandUI) fail() {
 		return
 	}
 	if u.spinner != nil {
-		u.spinner.Fail(u.spinnerFail)
+		u.spinner.Fail(u.step)
 	}
 }
 

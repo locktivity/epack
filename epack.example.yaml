@@ -98,9 +98,6 @@ remotes:
       # profile: default  # Optional named credential profile
     # credentials:
     #   - locktivity_push
-    # verify:
-    #   pack: true      # Verify pack integrity before upload
-    #   strict: true    # Fail on warnings
     release:
       labels: [monthly]
       # notes: "Monthly evidence release"

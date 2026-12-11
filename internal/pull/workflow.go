@@ -3,6 +3,7 @@ package pull
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -85,6 +86,10 @@ type Options struct {
 	PromptInstallAdapter func(remoteName, adapterName string) bool
 }
 
+// ErrVerification is wrapped into the error for a pulled pack that doesn't
+// match the digest the remote announced or fails its integrity check.
+var ErrVerification = errors.New("pack verification failed")
+
 // Result contains the result of a pull operation.
 type Result struct {
 	// OutputPath is the path to the downloaded pack file.
@@ -164,11 +169,7 @@ func executePullTransfer(
 	if err := ensurePullOutputWritable(absOutputPath, opts.OutputPath, opts.Force); err != nil {
 		return nil, "", err
 	}
-	downloadedDigest, err := runPullDownload(ctx, absOutputPath, prepResp, transport, opts.OnDownloadProgress, step)
-	if err != nil {
-		return nil, "", err
-	}
-	if err := verifyPullDigest(prepResp.Pack.Digest, downloadedDigest, absOutputPath); err != nil {
+	if err := runPullDownload(ctx, absOutputPath, prepResp, transport, opts.OnDownloadProgress, step); err != nil {
 		return nil, "", err
 	}
 	return prepResp, absOutputPath, nil
@@ -206,7 +207,6 @@ func newPullStepEmitter(cb StepCallback) StepCallback {
 
 func loadPullRemoteConfig(opts Options, step StepCallback) (string, *config.JobConfig, *config.RemoteConfig, error) {
 	step("Loading remote configuration", true)
-	defer step("Loading remote configuration", false)
 
 	projectRoot, err := project.FindRoot("")
 	if err != nil {
@@ -220,13 +220,13 @@ func loadPullRemoteConfig(opts Options, step StepCallback) (string, *config.JobC
 	if err != nil {
 		return "", nil, nil, err
 	}
+	step("Loading remote configuration", false)
 	return projectRoot, cfg, remoteCfg, nil
 }
 
 func preparePullAdapter(ctx context.Context, opts Options, step StepCallback, stderr io.Writer, projectRoot string, cfg *config.JobConfig, remoteCfg *config.RemoteConfig) (*remote.Executor, *remote.Capabilities, error) {
 	step("Resolving adapter", true)
-	defer step("Resolving adapter", false)
-	return remote.PrepareAdapterExecutor(
+	exec, caps, err := remote.PrepareAdapterExecutor(
 		ctx, projectRoot, opts.Remote, cfg, remoteCfg,
 		remote.AdapterExecutorOptions{
 			PromptInstall: opts.PromptInstallAdapter,
@@ -242,6 +242,11 @@ func preparePullAdapter(ctx context.Context, opts Options, step StepCallback, st
 			},
 		},
 	)
+	if err != nil {
+		return nil, nil, err
+	}
+	step("Resolving adapter", false)
+	return exec, caps, nil
 }
 
 func buildPullTarget(remoteCfg *config.RemoteConfig, opts Options) remote.TargetConfig {
@@ -257,7 +262,6 @@ func buildPullTarget(remoteCfg *config.RemoteConfig, opts Options) remote.Target
 
 func runPullPrepare(ctx context.Context, exec *remote.Executor, opts Options, target remote.TargetConfig, step StepCallback) (*remote.PullPrepareResponse, error) {
 	step("Preparing download", true)
-	defer step("Preparing download", false)
 	prepResp, err := exec.PullPrepare(ctx, &remote.PullPrepareRequest{
 		Remote: opts.Remote,
 		Target: target,
@@ -266,6 +270,7 @@ func runPullPrepare(ctx context.Context, exec *remote.Executor, opts Options, ta
 	if err != nil {
 		return nil, fmt.Errorf("pull.prepare failed: %w", err)
 	}
+	step("Preparing download", false)
 	return prepResp, nil
 }
 
@@ -295,15 +300,18 @@ func ensurePullOutputWritable(absOutputPath, outputPath string, force bool) erro
 	return nil
 }
 
-func runPullDownload(ctx context.Context, absOutputPath string, prepResp *remote.PullPrepareResponse, transport config.RemoteTransport, onProgress DownloadProgressCallback, step StepCallback) (string, error) {
+func runPullDownload(ctx context.Context, absOutputPath string, prepResp *remote.PullPrepareResponse, transport config.RemoteTransport, onProgress DownloadProgressCallback, step StepCallback) error {
 	step("Downloading pack", true)
-	defer step("Downloading pack", false)
 	downloadedDigest, err := downloadPackWithProgress(ctx, absOutputPath, prepResp.Download, prepResp.Pack.SizeBytes, transport, onProgress)
 	if err != nil {
 		_ = os.Remove(absOutputPath)
-		return "", fmt.Errorf("download failed: %w", err)
+		return fmt.Errorf("download failed: %w", err)
 	}
-	return downloadedDigest, nil
+	if err := verifyPullDigest(prepResp.Pack.Digest, downloadedDigest, absOutputPath); err != nil {
+		return err
+	}
+	step("Downloading pack", false)
+	return nil
 }
 
 func verifyPullDigest(expectedDigest, actualDigest, absOutputPath string) error {
@@ -311,7 +319,7 @@ func verifyPullDigest(expectedDigest, actualDigest, absOutputPath string) error 
 		return nil
 	}
 	_ = os.Remove(absOutputPath)
-	return fmt.Errorf("digest mismatch: expected %s, got %s", expectedDigest, actualDigest)
+	return fmt.Errorf("%w: digest mismatch: expected %s, got %s", ErrVerification, expectedDigest, actualDigest)
 }
 
 func maybeVerifyPulledPack(absOutputPath string, verify bool, step StepCallback, result *Result) error {
@@ -319,26 +327,25 @@ func maybeVerifyPulledPack(absOutputPath string, verify bool, step StepCallback,
 		return nil
 	}
 	step("Verifying pack integrity", true)
-	defer step("Verifying pack integrity", false)
 
 	p, err := pack.Open(absOutputPath)
 	if err != nil {
 		_ = os.Remove(absOutputPath)
-		return fmt.Errorf("opening pack for verification: %w", err)
+		return fmt.Errorf("%w: opening pack: %w", ErrVerification, err)
 	}
 	if err := p.VerifyIntegrity(); err != nil {
 		_ = p.Close()
 		_ = os.Remove(absOutputPath)
-		return fmt.Errorf("pack verification failed: %w", err)
+		return fmt.Errorf("%w: %w", ErrVerification, err)
 	}
 	_ = p.Close()
 	result.Verified = true
+	step("Verifying pack integrity", false)
 	return nil
 }
 
 func finalizePull(ctx context.Context, exec *remote.Executor, remoteName string, target remote.TargetConfig, prepResp *remote.PullPrepareResponse, stderr io.Writer, step StepCallback) {
 	step("Finalizing download", true)
-	defer step("Finalizing download", false)
 	_, err := exec.PullFinalize(ctx, &remote.PullFinalizeRequest{
 		Remote:        remoteName,
 		Target:        target,
@@ -348,6 +355,7 @@ func finalizePull(ctx context.Context, exec *remote.Executor, remoteName string,
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Warning: pull.finalize failed: %v\n", err)
 	}
+	step("Finalizing download", false)
 }
 
 func writePullReceipt(projectRoot, remoteName string, target remote.TargetConfig, absOutputPath string, packMeta *remote.PackMetadata, verified bool, stderr io.Writer) string {

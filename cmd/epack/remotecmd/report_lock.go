@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/locktivity/epack/internal/cli/exitmap"
 	"github.com/locktivity/epack/internal/component/config"
@@ -52,7 +53,7 @@ Examples:
 
 	cmd.Flags().StringVar(&reportLockEnv, "env", "", "environment to use (applies config from environments.<env>)")
 	cmd.Flags().StringVar(&reportLockWorkspace, "workspace", "", "override target workspace")
-	cmd.Flags().StringVar(&reportLockReason, "reason", lockprovenance.TriggerFrozenCheck, "report reason: bootstrap, refresh, or frozen_check")
+	cmd.Flags().StringVar(&reportLockReason, "reason", lockprovenance.TriggerFrozenCheck, "report reason: "+strings.Join(lockprovenance.TriggerKinds, ", "))
 	cmd.Flags().StringVar(&reportLockOutcome, "outcome", lockprovenance.OutcomeSuccess, "report outcome: success or failure")
 	cmd.Flags().StringVar(&reportLockFailureCode, "failure-code", "", "stable failure code for failed reports")
 	cmd.Flags().StringVar(&reportLockFailureMessage, "failure-message", "", "human-readable failure message for failed reports")

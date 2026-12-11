@@ -52,6 +52,9 @@ Examples:
 func runJobs(cmd *cobra.Command, args []string) error {
 	out := outputWriter()
 	mgr := newJobsManager()
+	if err := mgr.FailExited(); err != nil {
+		return exitError("failed to check jobs: %v", err)
+	}
 
 	if jobsClean {
 		return runJobsClean(mgr, out)
@@ -190,10 +193,10 @@ func printJobHuman(out *output.Writer, job *jobs.Job) error {
 	out.Print("  Command:  epack %s %s\n", job.Command, strings.Join(job.Args, " "))
 	out.Print("  Status:   %s\n", job.Status)
 	out.Print("  PID:      %d\n", job.PID)
-	out.Print("  Started:  %s\n", job.StartedAt.Format("2006-01-02 15:04:05"))
+	out.Print("  Started:  %s\n", job.StartedAt.Local().Format("2006-01-02 15:04:05 MST"))
 
 	if job.CompletedAt != nil {
-		out.Print("  Finished: %s\n", job.CompletedAt.Format("2006-01-02 15:04:05"))
+		out.Print("  Finished: %s\n", job.CompletedAt.Local().Format("2006-01-02 15:04:05 MST"))
 		duration := job.CompletedAt.Sub(job.StartedAt)
 		out.Print("  Duration: %s\n", duration.Round(100*1000000).String()) // Round to 100ms
 	}
@@ -279,6 +282,6 @@ func formatTimeAgo(t time.Time) string {
 		}
 		return fmt.Sprintf("%d days ago", days)
 	default:
-		return t.Format("2006-01-02 15:04")
+		return t.Local().Format("2006-01-02 15:04 MST")
 	}
 }

@@ -44,7 +44,7 @@ Examples:
 func runUpdate(cmd *cobra.Command, args []string) error {
 	out := getOutput(cmd)
 	ctx := cmdContext(cmd)
-	ui := newCommandUI(out, "", "", "Update failed")
+	ui := newCommandUI(out, "", "")
 
 	remoteName := ""
 	if len(args) > 0 {

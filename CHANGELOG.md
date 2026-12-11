@@ -79,6 +79,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prompt, `shadow` leaves account values out of the log, and `epack run`
   skips the secret store and signing in the browser, which before happened
   only under `CI`, `GITHUB_ACTIONS` and `GITLAB_CI`
+- Remotes in epack.yaml no longer have `verify.pack` and `verify.strict`.
+  Nothing read them, and push always checks pack integrity. Files that
+  still set them load as before
+- `epack key create`, `list` and `rotate` with no remote argument, in a
+  project with several remotes, fail and ask for the remote. They used to
+  fall back to the remote last signed in to
 
 ### ENHANCEMENTS
 
@@ -206,6 +212,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ignore them and print terminal-style progress
 - A command group run bare or with `help`, such as `epack sdk`, no longer
   prints the daily update notice under its help
+- `epack push --detach` and `epack pull --detach` run the background command
+  in the folder you ran them from, so relative pack and `--output` paths name
+  the same files as in the foreground. They used to run it in the project
+  root, where the job failed, pushed another pack with the same name, or
+  wrote the pulled pack somewhere else
+- Detached jobs record how they ended. `epack jobs` shows them as completed
+  or failed with the exit code and error, and `epack jobs --clean` removes
+  them after 24 hours. A job whose process ended without recording a result
+  shows as failed. Jobs used to stay running forever
+- `epack push --detach` and `epack pull --detach` pass every flag you gave to
+  the background command, including `--insecure-allow-unpinned` and global
+  flags such as `--verbose`. They used to drop any flag outside a fixed list,
+  so the job could fail where the same command worked in the foreground
+- `epack push`, `pull`, `remote login`, `remote clone`, `remote update` and
+  `key` mark the step that failed with ✗ and its name. `push` and `pull` used
+  to print ✓ for that step before the error
+- `epack push --dry-run` checks the pack's integrity, as `push` does, and
+  exits 2 for a pack that fails. It used to say a tampered pack would push
+- `epack push` exits 2 for a pack that can't be opened or fails its
+  integrity check, and `epack pull` exits 2 when the downloaded pack doesn't
+  match its digest or fails its integrity check, as their help says. Both
+  used to exit 1
+- `epack remote whoami` tells a signed-out user to run
+  `epack remote login <name>`. It used to point at `epack push`. With
+  several remotes it adds one line when any of them is signed out
+- `epack key list` and `epack key rotate` name their own subcommand when
+  asking which remote to use. They used to suggest `epack key create`
+- `epack remote report-lock --help` lists `check` among the `--reason`
+  values, from the same list the command accepts
+- `epack jobs <id>` shows Started and Finished in local time with the zone,
+  such as `2026-12-10 10:23:37 EST`, and `epack jobs` does the same for jobs
+  older than a week. It used to show UTC without saying so, while the job ID
+  uses local time. `--json` still gives UTC
+- `epack remote key create` creates the folders the key goes in when they're
+  missing, such as `~/.epack` on a new machine. It used to fail with
+  "opening base directory"
 
 ## [0.14.1] - 2026-12-09
 
