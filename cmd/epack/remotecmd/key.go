@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/locktivity/epack/internal/cli/output"
+	"github.com/locktivity/epack/internal/cmdutil"
 	"github.com/locktivity/epack/internal/component/config"
 	"github.com/locktivity/epack/internal/componenttypes"
 	"github.com/locktivity/epack/internal/project"
@@ -48,6 +49,7 @@ out of the signature. 'epack key create' makes one, keeps the private half in
 with the remote. Once the remote accepts it, runs from this machine sign with
 it on their own.`,
 	}
+	cmdutil.RefuseUnknownSubcommands(cmd)
 	cmd.AddCommand(newKeyCreateCommand(), newKeyListCommand(), newKeyRotateCommand())
 	return cmd
 }

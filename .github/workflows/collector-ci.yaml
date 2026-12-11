@@ -10,8 +10,16 @@
 # Pin it to the commit of the epack release in the collector's go.mod, so the
 # workflow, the SDK, and the conformance harness move together.
 #
-# Each job sets its own permissions except evidence-diff-comment, which gets
-# the calling job's. Setting comment: true needs pull-requests: write there.
+# Each job sets its own permissions except prior and evidence-diff-comment,
+# which get the calling job's. Setting comment: true needs pull-requests: write
+# there.
+#
+# A run that passes uploads an artifact named for the tree it tested. On a tag,
+# prior looks for a passed run that uploaded one for the tag's tree, such as
+# the pull request a merge commit came from, and the checks skip when it finds
+# one, so a release does not run the same tests twice. The lookup needs
+# actions: read in the calling job; without it, or with no such run, the
+# checks run as before.
 
 name: Collector CI
 
@@ -89,7 +97,44 @@ on:
         default: docs/schema/trace-map.json
 
 jobs:
+  # Runs on every event, doing nothing off a tag, because GitHub skips a job
+  # when any job up its needs chain was skipped, whatever its own condition.
+  prior:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: find
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          if ! runs="$(gh api "repos/$REPOSITORY/actions/artifacts?name=epack-tested-$tree&per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | .workflow_run.id')"; then
+            echo "Can't list this repository's artifacts, so the checks run. Grant actions: read to the job that calls collector-ci.yaml to reuse a passed run." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for id in $runs; do
+            url="$(gh api "repos/$REPOSITORY/actions/runs/$id" \
+              --jq 'select(.conclusion == "success" and .head_repository.full_name == env.REPOSITORY) | .html_url')" || continue
+            if [ -n "$url" ]; then
+              echo "run=$url" >> "$GITHUB_OUTPUT"
+              echo "Tree $tree passed every check in $url, so the checks don't run again." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "No passed run tested tree $tree, so the checks run." >> "$GITHUB_STEP_SUMMARY"
+
   test:
+    needs: prior
+    if: needs.prior.outputs.run == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -109,6 +154,8 @@ jobs:
         run: go test -race -timeout "$TEST_TIMEOUT" ./...
 
   lint:
+    needs: prior
+    if: needs.prior.outputs.run == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -140,6 +187,8 @@ jobs:
           done <<< "$CHECKS"
 
   build:
+    needs: prior
+    if: needs.prior.outputs.run == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -172,6 +221,8 @@ jobs:
         run: ./epack-collector-"$NAME" --version
 
   conformance:
+    needs: prior
+    if: needs.prior.outputs.run == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -216,6 +267,8 @@ jobs:
   # fails when the committed one differs, so a release cannot ship a stale
   # map in its build file.
   trace-map:
+    needs: prior
+    if: needs.prior.outputs.run == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -241,6 +294,8 @@ jobs:
           go run -tags components github.com/locktivity/epack/cmd/epack@"${EPACK_VERSION}" sdk map --check --out "$TRACE_MAP"
 
   surface:
+    needs: prior
+    if: needs.prior.outputs.run == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -271,6 +326,8 @@ jobs:
           fi
 
   govulncheck:
+    needs: prior
+    if: needs.prior.outputs.run == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -288,6 +345,29 @@ jobs:
 
   # Compares each collectortest scenario's output at the pull request with its
   # output at the latest release.
+  tested:
+    needs: [test, lint, build, conformance, trace-map, surface, govulncheck]
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: tree
+        run: |
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_SHA" > tested-commit.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: epack-tested-${{ steps.tree.outputs.tree }}
+          path: tested-commit.txt
+          retention-days: 30
+          if-no-files-found: error
+
   evidence-diff:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

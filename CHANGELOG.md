@@ -58,6 +58,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pack.Extract` returns an error wrapping the new `pack.ErrArtifactExists`
   when a file already exists and `Force` is not set. The error no longer
   ends with "(use Force=true to overwrite)", so match it with `errors.Is`
+- `epack collector`, `catalog`, `context`, `hooks`, `key`, `remote`, `sdk`,
+  `secret` and `tool catalog` exit 1 with "unknown command" and a "Did you
+  mean" list for an unknown subcommand, such as `epack lock` for
+  `epack collector lock`. They used to print their help and exit 0, so a
+  mistyped command in a script passed without doing anything. A group run
+  bare or with `help` still prints its help, and `epack context build` now
+  refuses arguments
+- Spinner and progress lines in pipes and CI logs end in three dots, such as
+  `Building pack...`, instead of six, and result lines have one space after
+  the mark (`[OK] Pack created`) instead of two. `epack sign --key` reports
+  "Key loaded", or "Loading key failed", instead of "Authenticated". Scripts
+  that match the old text need updating
+- CI mode now reaches `collect`, `collector`, `shadow`, `sync`, `lock`,
+  `install`, `push`, `pull`, `remote`, `key`, `secret`, `sdk` and `run`,
+  from `--ci` or any of `CI`, `GITHUB_ACTIONS`, `GITLAB_CI`,
+  `CODEBUILD_BUILD_ID`, `JENKINS_URL`, `BUILDKITE` and `TF_BUILD`. In CI
+  these commands print progress without spinners or color, and their
+  spinner lines gain an `[HH:MM:SS]` timestamp. `secret` commands don't
+  prompt, `shadow` leaves account values out of the log, and `epack run`
+  skips the secret store and signing in the browser, which before happened
+  only under `CI`, `GITHUB_ACTIONS` and `GITLAB_CI`
 - `epack tool` exits with a tool's own exit code from 2 to 9, and with the
   wrapper codes for its own failures (10 not found, 11 verification failed,
   13 lockfile missing, 16 pack required). `epack utility` exits 10 and 11
@@ -118,6 +139,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   artifacts `Extract` would write, and the `pack/builder` package adds
   `ExpandFileSource`, which returns the files and pack paths a source adds,
   and `ValidateStream`, which reports whether `Build` accepts a stream
+- `collector-ci.yaml` no longer runs a collector's checks twice for a
+  release. A run that passes uploads an artifact named for the tree it
+  tested, and on a tag the checks skip when a passed run in the same
+  repository tested the tag's tree, as the pull request behind a merge
+  commit did. The job that calls the workflow needs `actions: read` for the
+  lookup; without it the checks run as before. The collector scaffold's
+  `ci.yaml` grants it
 
 ### BUG FIXES
 
@@ -217,6 +245,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "text file busy" when they run several collectors at once. A collector
   failed that way when another one started while its verified copy was
   still being written
+- `epack completion` usage shows the shell as required,
+  `completion <bash|zsh|fish|powershell>`, and with no shell, more than one
+  or an unknown one it says "say which shell: bash, zsh, fish or
+  powershell". It used to show the argument as optional
+- `--ci` and the CI variables set CI mode for every command. Commands built
+  outside the root writer, such as `sync`, `collect` and `secret`, used to
+  ignore them and print terminal-style progress
+- A command group run bare or with `help`, such as `epack sdk`, no longer
+  prints the daily update notice under its help
 - `epack utility <name>` with `--insecure-allow-unpinned` or
   `EPACK_INSECURE_ALLOW_UNPINNED=1` is refused in strict production mode and
   records an audit event, as `epack tool` does. It used to run the utility

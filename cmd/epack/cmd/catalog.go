@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/locktivity/epack/internal/catalog"
+	"github.com/locktivity/epack/internal/cmdutil"
 	"github.com/locktivity/epack/internal/securityaudit"
 	"github.com/spf13/cobra"
 )
@@ -35,6 +36,7 @@ Examples:
   epack catalog search --kind utility viewer
   epack catalog refresh`,
 	}
+	cmdutil.RefuseUnknownSubcommands(cmd)
 
 	cmd.AddCommand(newUnifiedCatalogSearchCommand())
 	cmd.AddCommand(newUnifiedCatalogRefreshCommand())

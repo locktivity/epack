@@ -7,6 +7,7 @@
 package secretcmd
 
 import (
+	"github.com/locktivity/epack/internal/cmdutil"
 	"github.com/spf13/cobra"
 )
 
@@ -34,6 +35,7 @@ Examples:
   epack secret list
   epack secret remove AZURE_CLIENT_SECRET`,
 	}
+	cmdutil.RefuseUnknownSubcommands(cmd)
 	cmd.AddCommand(newSetupCommand())
 	cmd.AddCommand(newSetCommand())
 	cmd.AddCommand(newApproveCommand())

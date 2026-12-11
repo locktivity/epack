@@ -24,18 +24,22 @@ func GetOutput(cmd *cobra.Command) *output.Writer {
 }
 
 // OutputOptions reads the global output flags (--quiet, --json, --no-color,
-// --verbose) from the command.
+// --verbose, --ci) from the command. CI mode also comes from the
+// environment, and turns color off, as it does at the root.
 func OutputOptions(cmd *cobra.Command) output.Options {
 	quiet, _ := cmd.Flags().GetBool("quiet")
 	jsonOut, _ := cmd.Flags().GetBool("json")
 	noColor, _ := cmd.Flags().GetBool("no-color")
 	verbose, _ := cmd.Flags().GetBool("verbose")
+	ciFlag, _ := cmd.Flags().GetBool("ci")
+	isCI := ciFlag || output.InCI(os.Getenv)
 
 	return output.Options{
 		Quiet:   quiet,
 		JSON:    jsonOut,
-		NoColor: noColor || os.Getenv("NO_COLOR") != "",
+		NoColor: noColor || os.Getenv("NO_COLOR") != "" || isCI,
 		Verbose: verbose,
+		CI:      isCI,
 	}
 }
 

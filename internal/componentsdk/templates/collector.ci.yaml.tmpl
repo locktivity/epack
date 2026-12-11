@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  # Lets a release reuse the passed run that tested its tree.
+  actions: read
 
 jobs:
   # Tests, including the collectortest suite, lint, release builds,
