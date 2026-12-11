@@ -165,6 +165,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `epack verify` and every command that opens a pack refuse a manifest whose
   keys differ from the spec's only in case, such as `"Size"` beside
   `"size"`, so epack no longer reads a value that other verifiers refuse
+- `epack collect` and `epack run` no longer fail now and then on Linux with
+  "text file busy" when they run several collectors at once. A collector
+  failed that way when another one started while its verified copy was
+  still being written
 
 ## [0.14.1] - 2026-12-09
 

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 
 	"github.com/locktivity/epack/internal/digest"
 )
@@ -135,6 +136,13 @@ func VerifiedBinaryFD(binaryPath, expectedDigest string) (execPath string, clean
 }
 
 func copyAndHashBinary(srcFile *os.File, tmpPath string) (*digest.Hasher, error) {
+	// A process forked while the copy is open for writing holds that file
+	// descriptor until it execs, and running the copy in that window fails
+	// with "text file busy" on Linux. Forks take ForkLock for writing, so
+	// none can start until the copy is closed.
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+
 	dstFile, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0500)
 	if err != nil {
 		return nil, fmt.Errorf("creating temp file: %w", err)
