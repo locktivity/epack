@@ -2,6 +2,7 @@ package collector
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/locktivity/epack/componentsdk"
 )
@@ -32,4 +33,15 @@ func UnmatchedKinds(r RunResult) []string {
 		return result.Collect.Unmatched
 	}
 	return nil
+}
+
+// UnmatchedKindWarnings returns the warning epack collect and epack run print
+// under a collector for each kind UnmatchedKinds finds. The kinds come from
+// collector output, so callers strip control characters before printing.
+func UnmatchedKindWarnings(r RunResult) []string {
+	var lines []string
+	for _, kind := range UnmatchedKinds(r) {
+		lines = append(lines, fmt.Sprintf("warning: collect lists %s, which %s never wrote", kind, r.Collector))
+	}
+	return lines
 }

@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### UPGRADE NOTES
+
+- `epack sdk surface --write` writes "in 1 item" in the coverage reference,
+  so a collector with exactly one item not collected fails
+  `sdk surface --check` until it runs `--write` again
+- `epack sdk run <binary> -- <args>` no longer passes the `--` to the
+  component. Pass `-- --` if a component needs a literal `--` first
+- `epack sdk mock tool` writes `sample-evidence.epack` instead of a
+  `sample-evidence/` folder, and `epack sdk mock utility` no longer writes
+  `test-tool.sh`
+
+### BUG FIXES
+
+- `epack collect` with `output: packs/`, and `epack collector run -o packs/`,
+  write `evidence-<timestamp>.epack` inside the `packs` folder and create it
+  if needed. They used to write a file named `packs` and replace it on every
+  run
+- `epack collect --parallel`, `epack collector run --parallel` and
+  `EPACK_PARALLEL` set how many collectors run at once. Both commands used
+  to ignore them and run up to min(CPUs, collectors, 8) at a time
+- `epack collect`, `epack collector run` and `epack run` stop before any
+  collector runs when epack.yaml has no `stream`, with a hint to add one.
+  They used to run every collector and then fail to build the pack
+- `epack run` warns when a collector's `collect` list names a kind the run
+  never wrote, as `epack collect` does
+- `epack sdk run --watch` runs the component in the folder you ran epack
+  from, so relative arguments work. It used to fail every run with "working
+  directory is required" and call that a build failure. A component that
+  can't start now gets its own message
+- `epack sdk run <binary> -- <args>` passes the arguments after `--`, in
+  normal and watch mode, so the help's `epack sdk run --watch . --
+  --capabilities` works for utilities
+- `epack sdk mock tool` writes a real sample pack, and its `test-tool.sh`
+  runs the tool with `EPACK_PACK_PATH` and `EPACK_RUN_DIR` set, as
+  `epack tool` does, then prints what the tool wrote. `epack sdk mock
+  utility` runs the utility on the same pack, and the `epack sdk run` help
+  runs a tool with `EPACK_PACK_PATH` set. They used to pass a folder that
+  isn't a pack as `--pack`, which SDK tools never read
+- `epack sdk surface --write` and `--check` help say they also write and
+  check the coverage reference
+- `epack catalog search`, `epack catalog refresh`, `epack tool catalog` and
+  `epack sdk surface` match each noun to its count, as in "Found 1
+  component", "No utilities in catalog" and "1 operation in 1 item". They
+  used to print "1 components", "No utilitys" and "1 operations"
+- `epack sdk surface -v` says "Using the cached <description> at <path>"
+  when a pinned description comes from epack's cache, and "Fetched" only
+  after a download. It used to say "Fetched" both times, and printed two
+  fetched descriptions on one line
+- In a terminal, a failed `epack collect` or `epack collector run` ends with
+  "Collection failed after Xs". It used to end with "Collected evidence in
+  Xs" next to a failure mark
+- `epack run -o <folder>` hands the pack it built inside the folder to the
+  tools, the signer and the push, and prints that file as the pack. It used
+  to pass the folder itself. `-o packs/` also builds inside a folder that
+  doesn't exist yet, as `epack collect` does, instead of writing a file
+  named `packs`
+- When one collector fails, `epack collect`, `epack collector run` and
+  `epack run` print its hint once, under the final error. They used to print
+  it on the collector's FAILED line as well. When several collectors fail,
+  each FAILED line keeps its own hint, since the final error only names them
+
 ## [0.14.2] - 2026-12-10
 
 ### UPGRADE NOTES

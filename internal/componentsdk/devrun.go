@@ -96,6 +96,10 @@ type WatchOptions struct {
 	// Args are the arguments to pass to the binary on each run.
 	Args []string
 
+	// WorkDir is the directory the component runs in, and the only one it
+	// may run in. Relative Args resolve from it.
+	WorkDir string
+
 	// OnBuildStart is called when a build starts.
 	OnBuildStart func()
 
@@ -107,6 +111,9 @@ type WatchOptions struct {
 
 	// OnRunStart is called when the component starts running.
 	OnRunStart func(caps *Capabilities)
+
+	// OnStartFailed is called when the built component could not be started.
+	OnStartFailed func(err error)
 
 	// OnRunExit is called when the component exits.
 	OnRunExit func(code int, err error)
@@ -122,7 +129,7 @@ type WatchOptions struct {
 }
 
 // Watch runs the component in watch mode, rebuilding and rerunning on changes.
-// It blocks until interrupted.
+// It blocks until interrupted or ctx is done.
 func Watch(ctx context.Context, opts WatchOptions) error {
 	if err := validateWatchProject(opts.ProjectDir); err != nil {
 		return err
@@ -136,6 +143,7 @@ func Watch(ctx context.Context, opts WatchOptions) error {
 
 	ctx, cancel, sigChan := newWatchContext(ctx)
 	defer cancel()
+	defer signal.Stop(sigChan)
 
 	var currentCmd *exec.Cmd
 	var cmdMu sync.Mutex
@@ -145,7 +153,7 @@ func Watch(ctx context.Context, opts WatchOptions) error {
 	buildAndRun()
 
 	triggerRebuild := newDebouncedRebuildTrigger(opts, buildAndRun)
-	return runWatchLoop(watcher, sigChan, opts, killCurrent, triggerRebuild)
+	return runWatchLoop(ctx, watcher, sigChan, opts, killCurrent, triggerRebuild)
 }
 
 func validateWatchProject(projectDir string) error {
@@ -214,8 +222,9 @@ func buildAndRunComponent(ctx context.Context, opts WatchOptions, currentCmd **e
 	if opts.OnRunStart != nil {
 		opts.OnRunStart(caps)
 	}
-	startComponentProcess(ctx, opts, currentCmd, cmdMu)
-	go watchComponentExit(ctx, opts, currentCmd, cmdMu)
+	if startComponentProcess(ctx, opts, currentCmd, cmdMu) {
+		go watchComponentExit(ctx, opts, currentCmd, cmdMu)
+	}
 }
 
 func buildComponentBinary(ctx context.Context, opts WatchOptions) bool {
@@ -243,26 +252,36 @@ func buildComponentBinary(ctx context.Context, opts WatchOptions) bool {
 	return true
 }
 
-func startComponentProcess(ctx context.Context, opts WatchOptions, currentCmd **exec.Cmd, cmdMu *sync.Mutex) {
+// startComponentProcess starts the component, so a failure to start is
+// reported as one rather than as an exit.
+func startComponentProcess(ctx context.Context, opts WatchOptions, currentCmd **exec.Cmd, cmdMu *sync.Mutex) bool {
 	cmd, cancel, err := procexec.CommandChecked(ctx, procexec.Spec{
 		Path:             opts.BinaryPath,
 		Args:             opts.Args,
+		Dir:              opts.WorkDir,
 		Stdin:            os.Stdin,
 		Stdout:           os.Stdout,
 		Stderr:           os.Stderr,
 		EnforceDirPolicy: true,
-		AllowedDirRoots:  []string{opts.ProjectDir},
+		AllowedDirRoots:  []string{opts.WorkDir},
 	})
-	if err != nil {
-		if opts.OnBuildFailed != nil {
-			opts.OnBuildFailed(fmt.Errorf("building component process command: %w", err))
-		}
-		return
+	if err == nil {
+		_ = cancel // No timeout set; cancel is a no-op.
+		err = cmd.Start()
 	}
-	_ = cancel // No timeout set; cancel is a no-op.
+	if err != nil {
+		if opts.OnStartFailed != nil {
+			opts.OnStartFailed(err)
+		}
+		if opts.OnWaiting != nil {
+			opts.OnWaiting()
+		}
+		return false
+	}
 	cmdMu.Lock()
 	*currentCmd = cmd
 	cmdMu.Unlock()
+	return true
 }
 
 func watchComponentExit(ctx context.Context, opts WatchOptions, currentCmd **exec.Cmd, cmdMu *sync.Mutex) {
@@ -272,7 +291,7 @@ func watchComponentExit(ctx context.Context, opts WatchOptions, currentCmd **exe
 	if cmd == nil {
 		return
 	}
-	err := cmd.Run()
+	err := cmd.Wait()
 	cmdMu.Lock()
 	*currentCmd = nil
 	cmdMu.Unlock()
@@ -315,9 +334,12 @@ func newDebouncedRebuildTrigger(opts WatchOptions, buildAndRun func()) func() {
 	}
 }
 
-func runWatchLoop(watcher *fsnotify.Watcher, sigChan chan os.Signal, opts WatchOptions, killCurrent func(), triggerRebuild func()) error {
+func runWatchLoop(ctx context.Context, watcher *fsnotify.Watcher, sigChan chan os.Signal, opts WatchOptions, killCurrent func(), triggerRebuild func()) error {
 	for {
 		select {
+		case <-ctx.Done():
+			killCurrent()
+			return nil
 		case <-sigChan:
 			if opts.OnShutdown != nil {
 				opts.OnShutdown()

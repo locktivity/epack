@@ -105,11 +105,11 @@ func startTTYProgress(ctx context.Context, out *output.Writer, frozen bool, star
 		Done: func(success bool) {
 			mu.Lock()
 			defer mu.Unlock()
-			finalMsg := fmt.Sprintf("Collected evidence in %s", formatDuration(time.Since(started)))
+			elapsed := formatDuration(time.Since(started))
 			if success {
-				spinner.Success(finalMsg)
+				spinner.Success(fmt.Sprintf("Collected evidence in %s", elapsed))
 			} else {
-				spinner.Fail(finalMsg)
+				spinner.Fail(fmt.Sprintf("Collection failed after %s", elapsed))
 			}
 		},
 		OnCollectorEvent: func(evt collector.CollectorEvent) {

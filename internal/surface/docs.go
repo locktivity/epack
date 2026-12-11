@@ -118,10 +118,10 @@ func RenderReference(cfg *Config, r *Report, docs Docs) string {
 		b.WriteString("\n")
 	}
 	b.WriteString("| | Operations |\n|---|---|\n")
-	fmt.Fprintf(&b, "| In the %s | %d |\n", plural(len(refs), "description"), r.SpecOperations)
+	fmt.Fprintf(&b, "| In the %s | %d |\n", Plural(len(refs), "description"), r.SpecOperations)
 	fmt.Fprintf(&b, "| Read operations in scope | %d |\n", r.InScope)
 	fmt.Fprintf(&b, "| Called by the collector | %d |\n", len(r.Exercised))
-	fmt.Fprintf(&b, "| Not collected | %d, in %d items |\n", len(r.NotCollected), len(cfg.NotCollected))
+	fmt.Fprintf(&b, "| Not collected | %d, in %d %s |\n", len(r.NotCollected), len(cfg.NotCollected), Plural(len(cfg.NotCollected), "item"))
 	fmt.Fprintf(&b, "| Left out as irrelevant | %d |\n\n", len(r.Irrelevant))
 
 	b.WriteString("## What the collector reads\n\n")
@@ -250,7 +250,8 @@ func Area(op *Operation) string {
 	return "other"
 }
 
-func plural(n int, word string) string {
+// Plural is word for one, and word with an s for any other count.
+func Plural(n int, word string) string {
 	if n == 1 {
 		return word
 	}

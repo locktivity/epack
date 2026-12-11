@@ -223,7 +223,7 @@ func TestRenderReferenceLeadsWithReads(t *testing.T) {
 		"# Okta API coverage\n",
 		"checked against the Okta API description at revision abc: https://example.com/spec.",
 		"| Called by the collector | 2 |",
-		"| Not collected | 2, in 1 items |",
+		"| Not collected | 2, in 1 item |",
 		"## What the collector reads\n\n- **users:** `listUsers` (GET /api/v1/users); `listFactors` (GET /api/v1/users/{userId}/factors)\n",
 		"### Devices\n\nThe devices users enroll.\n\n- `listDevices` (GET /api/v1/devices)\n- `listDeviceUsers` (GET /api/v1/devices/{deviceId}/users)\n",
 		"## Left out as irrelevant\n\n- **Branding.** `listBrands`\n- **Users.** `getUser`\n",
@@ -493,41 +493,45 @@ func TestFetchCachesPinnedDescriptions(t *testing.T) {
 	cache := t.TempDir()
 
 	one := SpecRef{Name: "one", URL: server.URL + "/v1/openapi.json"}
-	got, err := Fetch(context.Background(), one, cache, server.Client())
+	got, downloaded, err := Fetch(context.Background(), one, cache, server.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Base(got) != "openapi.json" {
-		t.Errorf("fetched to %s", got)
+	if filepath.Base(got) != "openapi.json" || !downloaded {
+		t.Errorf("fetched to %s, downloaded %v", got, downloaded)
 	}
 	one.SHA256, _ = Digest(got)
-	if _, err := Fetch(context.Background(), one, cache, server.Client()); err != nil || hits != 1 {
-		t.Errorf("a cached copy with the pinned digest should not be fetched again: err %v, hits %d", err, hits)
+	if _, downloaded, err := Fetch(context.Background(), one, cache, server.Client()); err != nil || hits != 1 || downloaded {
+		t.Errorf("a cached copy with the pinned digest should not be fetched again: err %v, hits %d, downloaded %v", err, hits, downloaded)
 	}
 	one.SHA256 = strings.Repeat("0", 64)
-	if _, err := Fetch(context.Background(), one, cache, server.Client()); err != nil || hits != 2 {
-		t.Errorf("a cached copy with another digest should be fetched again: err %v, hits %d", err, hits)
+	if _, downloaded, err := Fetch(context.Background(), one, cache, server.Client()); err != nil || hits != 2 || !downloaded {
+		t.Errorf("a cached copy with another digest should be fetched again: err %v, hits %d, downloaded %v", err, hits, downloaded)
 	}
 
 	dir := SpecRef{Name: "arm", URL: server.URL + "/arm/", Files: []string{"a.json", "b.json"}}
-	got, err = Fetch(context.Background(), dir, cache, server.Client())
-	if err != nil {
-		t.Fatal(err)
+	got, downloaded, err = Fetch(context.Background(), dir, cache, server.Client())
+	if err != nil || !downloaded {
+		t.Fatalf("fetching a directory: err %v, downloaded %v", err, downloaded)
 	}
 	spec, err := LoadSpec(got)
 	if err != nil || len(spec.Operations) != 3 {
 		t.Errorf("LoadSpec of a fetched directory = %v, %v", spec, err)
 	}
-	if _, err := Fetch(context.Background(), SpecRef{Name: "bad", URL: server.URL + "/arm", Files: []string{"a.json"}}, cache, server.Client()); err == nil {
+	dir.SHA256, _ = Digest(got)
+	if _, downloaded, err := Fetch(context.Background(), dir, cache, server.Client()); err != nil || hits != 4 || downloaded {
+		t.Errorf("a cached directory with the pinned digest should not be fetched again: err %v, hits %d, downloaded %v", err, hits, downloaded)
+	}
+	if _, _, err := Fetch(context.Background(), SpecRef{Name: "bad", URL: server.URL + "/arm", Files: []string{"a.json"}}, cache, server.Client()); err == nil {
 		t.Error("a url with files must end in /")
 	}
-	if _, err := Fetch(context.Background(), SpecRef{Name: "bad", URL: server.URL + "/arm/", Files: []string{"../a.json"}}, cache, server.Client()); err == nil {
+	if _, _, err := Fetch(context.Background(), SpecRef{Name: "bad", URL: server.URL + "/arm/", Files: []string{"../a.json"}}, cache, server.Client()); err == nil {
 		t.Error("a file name with a path should be refused")
 	}
-	if _, err := Fetch(context.Background(), SpecRef{Name: "bad", URL: "http://example.com/spec.json"}, cache, server.Client()); err == nil {
+	if _, _, err := Fetch(context.Background(), SpecRef{Name: "bad", URL: "http://example.com/spec.json"}, cache, server.Client()); err == nil {
 		t.Error("plain http to a non-loopback host should be refused")
 	}
-	if _, err := Fetch(context.Background(), SpecRef{Name: "missing", URL: server.URL + "/nope.json"}, cache, server.Client()); err == nil {
+	if _, _, err := Fetch(context.Background(), SpecRef{Name: "missing", URL: server.URL + "/nope.json"}, cache, server.Client()); err == nil {
 		t.Error("a 404 should fail the fetch")
 	}
 }

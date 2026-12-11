@@ -30,6 +30,10 @@ local binary directly.
 The binary must respond to --capabilities with valid JSON to confirm it's
 a valid epack component.
 
+A tool reads its pack from EPACK_PACK_PATH, as 'epack tool' sets it, and
+writes result.json and outputs/ to EPACK_RUN_DIR, or to the current folder
+when that is unset.
+
 WATCH MODE
 
 Use --watch to automatically rebuild and rerun when source files change.
@@ -42,7 +46,7 @@ The binary name is inferred from the directory name.
 
 Examples:
   epack sdk run ./epack-utility-viewer pack.epack
-  epack sdk run ./epack-tool-scanner --pack evidence.epack
+  EPACK_PACK_PATH=evidence.epack epack sdk run ./epack-tool-scanner
   epack sdk run --trust ./my-component args...
   epack sdk run --watch . -- --capabilities
 
@@ -67,6 +71,10 @@ func runRun(cmd *cobra.Command, args []string) error {
 	out := getOutput(cmd)
 	targetPath := args[0]
 	binaryArgs := args[1:]
+	// Flag parsing stops at the binary, so a "--" after it arrives here.
+	if len(binaryArgs) > 0 && binaryArgs[0] == "--" {
+		binaryArgs = binaryArgs[1:]
+	}
 
 	// Resolve to absolute path
 	absPath, err := filepath.Abs(targetPath)
@@ -161,6 +169,13 @@ func runWatchMode(cmd *cobra.Command, absPath string, info os.FileInfo, binaryAr
 		return fmt.Errorf("watch mode requires a Go project (go.mod not found in %s)", projectDir)
 	}
 
+	// The component runs where epack was run, so relative arguments resolve
+	// as they do without --watch.
+	workDir, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("getting working directory: %w", err)
+	}
+
 	// Prompt once before starting watch mode
 	if !runTrust && !isTrustLocalEnabled() {
 		out.Print("%s Watch mode will automatically build and run unverified code\n", p.Yellow("!"))
@@ -178,6 +193,7 @@ func runWatchMode(cmd *cobra.Command, absPath string, info os.FileInfo, binaryAr
 		ProjectDir: projectDir,
 		BinaryPath: binaryPath,
 		Args:       binaryArgs,
+		WorkDir:    workDir,
 		OnBuildStart: func() {
 			out.Print("%s Building...\n", p.Cyan("→"))
 		},
@@ -189,6 +205,9 @@ func runWatchMode(cmd *cobra.Command, absPath string, info os.FileInfo, binaryAr
 		},
 		OnRunStart: func(caps *componentsdk.Capabilities) {
 			out.Print("%s Running %s (%s)...\n\n", p.Cyan("→"), caps.Name, caps.Kind)
+		},
+		OnStartFailed: func(err error) {
+			out.Print("%s Could not start the component: %v\n", p.Red("✗"), err)
 		},
 		OnRunExit: func(code int, err error) {
 			if code != 0 {

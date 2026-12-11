@@ -228,28 +228,21 @@ func outputUnifiedCatalogSearchJSON(cmd *cobra.Command, query, kindFilter string
 func outputUnifiedCatalogSearchTable(cmd *cobra.Command, query, kindFilter string, results []catalog.SearchResult) error {
 	out := cmd.OutOrStdout()
 
+	noun := catalogNoun(kindFilter, len(results))
 	if len(results) == 0 {
-		if query == "" && kindFilter == "" {
-			_, _ = fmt.Fprintln(out, "No components in catalog.")
-		} else if query == "" {
-			_, _ = fmt.Fprintf(out, "No %ss in catalog.\n", kindFilter)
-		} else if kindFilter == "" {
-			_, _ = fmt.Fprintf(out, "No components matching %q found.\n", query)
+		if query == "" {
+			_, _ = fmt.Fprintf(out, "No %s in catalog.\n", noun)
 		} else {
-			_, _ = fmt.Fprintf(out, "No %ss matching %q found.\n", kindFilter, query)
+			_, _ = fmt.Fprintf(out, "No %s matching %q found.\n", noun, query)
 		}
 		return nil
 	}
 
 	// Header
-	if query == "" && kindFilter == "" {
-		_, _ = fmt.Fprintf(out, "Found %d components in catalog:\n\n", len(results))
-	} else if query == "" {
-		_, _ = fmt.Fprintf(out, "Found %d %ss in catalog:\n\n", len(results), kindFilter)
-	} else if kindFilter == "" {
-		_, _ = fmt.Fprintf(out, "Found %d components matching %q:\n\n", len(results), query)
+	if query == "" {
+		_, _ = fmt.Fprintf(out, "Found %d %s in catalog:\n\n", len(results), noun)
 	} else {
-		_, _ = fmt.Fprintf(out, "Found %d %ss matching %q:\n\n", len(results), kindFilter, query)
+		_, _ = fmt.Fprintf(out, "Found %d %s matching %q:\n\n", len(results), noun, query)
 	}
 
 	_, _ = fmt.Fprintf(out, "%-20s %-10s %-15s %-10s %s\n", "NAME", "KIND", "PUBLISHER", "LATEST", "DESCRIPTION")
@@ -278,6 +271,14 @@ func outputUnifiedCatalogSearchTable(cmd *cobra.Command, query, kindFilter strin
 	}
 
 	return nil
+}
+
+// catalogNoun names n components of kind, or of any kind when kind is empty.
+func catalogNoun(kind string, n int) string {
+	if kind == "" {
+		kind = "component"
+	}
+	return countNoun(kind, n)
 }
 
 func matchTypeNameUnified(mt catalog.MatchType) string {
@@ -361,9 +362,9 @@ func runUnifiedCatalogRefresh(cmd *cobra.Command, catalogURL string, jsonOutput 
 	// Human output
 	switch result.Status {
 	case catalog.MetaStatusOK:
-		_, _ = fmt.Fprintf(out, " updated (%d components)\n", output.ComponentCount)
+		_, _ = fmt.Fprintf(out, " updated (%d %s)\n", output.ComponentCount, catalogNoun("", output.ComponentCount))
 	case catalog.MetaStatusNotModified:
-		_, _ = fmt.Fprintf(out, " not modified (%d components cached)\n", output.ComponentCount)
+		_, _ = fmt.Fprintf(out, " not modified (%d %s cached)\n", output.ComponentCount, catalogNoun("", output.ComponentCount))
 	case catalog.MetaStatusError:
 		_, _ = fmt.Fprintf(out, " error: %s\n", output.Error)
 		return fmt.Errorf("catalog refresh failed: %s", output.Error)

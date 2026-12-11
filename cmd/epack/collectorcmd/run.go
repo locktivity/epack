@@ -141,7 +141,7 @@ func runRun(cmd *cobra.Command, args []string) error {
 
 	// Print collector results regardless of error
 	if result != nil {
-		printCollectorResults(out, result.CollectorResults)
+		printCollectorResults(out, result.CollectorResults, err)
 	}
 
 	if err != nil {

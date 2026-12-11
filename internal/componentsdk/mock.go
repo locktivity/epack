@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/locktivity/epack/internal/componenttypes"
+	"github.com/locktivity/epack/pack"
+	"github.com/locktivity/epack/pack/builder"
 )
 
 // MockOptions configures mock generation.
@@ -53,40 +56,74 @@ func GenerateMocks(opts MockOptions) (*MockResult, error) {
 	return &MockResult{FilesCreated: files}, nil
 }
 
-// generateToolMocks creates mock inputs for testing tools.
+// generateToolMocks creates mock inputs for testing tools: a sample pack and
+// a script that runs a tool on it the way epack tool does.
 func generateToolMocks(outputDir string) ([]string, error) {
-	var files []string
-
-	// Create a minimal evidence pack structure (as a directory for now)
-	packDir := filepath.Join(outputDir, "sample-evidence")
-	if err := os.MkdirAll(packDir, 0755); err != nil {
-		return nil, fmt.Errorf("creating pack directory: %w", err)
+	packPath, digest, err := writeSamplePack(outputDir)
+	if err != nil {
+		return nil, err
 	}
 
-	// Create manifest.yaml
-	manifestPath := filepath.Join(packDir, "manifest.yaml")
-	manifestContent := `# Sample evidence pack manifest for testing tools
-schema_version: 1
-name: sample-evidence
-description: Sample evidence pack for component development
-created_at: 2024-01-01T00:00:00Z
-collectors:
-  - name: sample-collector
-    version: v1.0.0
-`
-	if err := os.WriteFile(manifestPath, []byte(manifestContent), 0644); err != nil {
-		return nil, fmt.Errorf("writing manifest: %w", err)
-	}
-	files = append(files, manifestPath)
+	scriptPath := filepath.Join(outputDir, "test-tool.sh")
+	scriptContent := strings.Replace(`#!/bin/sh
+# Runs a tool on sample-evidence.epack the way epack tool does. The pack is
+# named by EPACK_PACK_PATH, and the tool writes result.json and outputs/ to
+# a new run folder named by EPACK_RUN_DIR. Prints what the tool wrote.
+#
+# Usage: ./test-tool.sh ./epack-tool-<name> [args...]
+set -eu
 
-	// Create sample evidence file
-	evidenceDir := filepath.Join(packDir, "evidence")
-	if err := os.MkdirAll(evidenceDir, 0755); err != nil {
-		return nil, fmt.Errorf("creating evidence directory: %w", err)
+TOOL="${1:?Usage: $0 <tool-binary> [args...]}"
+shift
+DIR="$(cd "$(dirname "$0")" && pwd)"
+NAME="$(basename "$TOOL")"
+TMP="${TMPDIR:-/tmp}"
+RUN_DIR="$(mktemp -d "${TMP%/}/epack-tool-run.XXXXXX")"
+
+echo "Testing tool: $TOOL"
+echo "Input pack: $DIR/sample-evidence.epack"
+echo "Run folder: $RUN_DIR"
+echo ""
+
+status=0
+EPACK_RUN_ID="$(date -u +%Y-%m-%dT%H-%M-%S)-000000Z-000000" \
+EPACK_RUN_DIR="$RUN_DIR" \
+EPACK_TOOL_NAME="${NAME#epack-tool-}" \
+EPACK_PROTOCOL_VERSION=1 \
+EPACK_PACK_PATH="$DIR/sample-evidence.epack" \
+EPACK_PACK_DIGEST=@PACK_DIGEST@ \
+  "$TOOL" "$@" || status=$?
+
+echo ""
+if [ -f "$RUN_DIR/result.json" ]; then
+  echo "=== result.json ==="
+  cat "$RUN_DIR/result.json"
+  echo ""
+else
+  echo "The tool wrote no result.json"
+fi
+for f in "$RUN_DIR"/outputs/*; do
+  [ -f "$f" ] || continue
+  echo "=== outputs/$(basename "$f") ==="
+  cat "$f"
+  echo ""
+done
+exit "$status"
+`, "@PACK_DIGEST@", digest, 1)
+	if err := os.WriteFile(scriptPath, []byte(scriptContent), 0755); err != nil {
+		return nil, fmt.Errorf("writing test script: %w", err)
 	}
 
-	samplePath := filepath.Join(evidenceDir, "sample.json")
-	sampleContent := `{
+	return []string{packPath, scriptPath}, nil
+}
+
+// writeSamplePack builds sample-evidence.epack, a small pack for tools and
+// utilities to read, and returns its path and digest.
+func writeSamplePack(outputDir string) (string, string, error) {
+	packPath := filepath.Join(outputDir, "sample-evidence.epack")
+	b := builder.New("example/sample-evidence")
+	b.AddSource("sample-collector", "v1.0.0")
+	sample := `{
   "timestamp": "2024-01-01T00:00:00Z",
   "collector": "sample-collector",
   "data": {
@@ -95,34 +132,18 @@ collectors:
   }
 }
 `
-	if err := os.WriteFile(samplePath, []byte(sampleContent), 0644); err != nil {
-		return nil, fmt.Errorf("writing sample evidence: %w", err)
+	if err := b.AddArtifact("sample-collector.json", []byte(sample)); err != nil {
+		return "", "", fmt.Errorf("adding sample evidence: %w", err)
 	}
-	files = append(files, samplePath)
-
-	// Create a test script
-	scriptPath := filepath.Join(outputDir, "test-tool.sh")
-	scriptContent := `#!/bin/bash
-# Test script for running your tool against sample evidence
-#
-# Usage: ./test-tool.sh ./your-tool-binary
-
-TOOL="${1:?Usage: $0 <tool-binary>}"
-PACK_DIR="$(dirname "$0")/sample-evidence"
-
-echo "Testing tool: $TOOL"
-echo "Input pack: $PACK_DIR"
-echo ""
-
-# Run the tool (adjust arguments as needed for your tool)
-"$TOOL" --pack "$PACK_DIR"
-`
-	if err := os.WriteFile(scriptPath, []byte(scriptContent), 0755); err != nil {
-		return nil, fmt.Errorf("writing test script: %w", err)
+	if err := b.Build(packPath); err != nil {
+		return "", "", fmt.Errorf("building sample pack: %w", err)
 	}
-	files = append(files, scriptPath)
-
-	return files, nil
+	p, err := pack.Open(packPath)
+	if err != nil {
+		return "", "", fmt.Errorf("reading sample pack: %w", err)
+	}
+	defer func() { _ = p.Close() }()
+	return packPath, p.Manifest().PackDigest, nil
 }
 
 // generateCollectorMocks creates mock inputs for testing collectors: a JSON
@@ -255,12 +276,11 @@ echo ""
 func generateUtilityMocks(outputDir string) ([]string, error) {
 	var files []string
 
-	// Create sample evidence pack (reuse tool mock)
-	toolFiles, err := generateToolMocks(outputDir)
+	packPath, _, err := writeSamplePack(outputDir)
 	if err != nil {
 		return nil, err
 	}
-	files = append(files, toolFiles...)
+	files = append(files, packPath)
 
 	// Create test script for utility
 	scriptPath := filepath.Join(outputDir, "test-utility.sh")
@@ -282,7 +302,7 @@ echo ""
 
 # Test with sample evidence pack
 echo "=== Running with sample pack ==="
-"$UTILITY" "$SCRIPT_DIR/sample-evidence"
+"$UTILITY" "$SCRIPT_DIR/sample-evidence.epack"
 `
 	if err := os.WriteFile(scriptPath, []byte(scriptContent), 0755); err != nil {
 		return nil, fmt.Errorf("writing test script: %w", err)

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -134,6 +135,28 @@ func TestFormatDuration(t *testing.T) {
 		d, _ := parseDuration(in)
 		if got := formatDuration(d); got != want {
 			t.Errorf("formatDuration(%s) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// -o packs/ names a folder to build the pack in, as it does for epack
+// collect. Joining it to the project folder used to drop the separator, so a
+// folder that did not exist yet became a pack file named packs.
+func TestPackPath_KeepsATrailingSeparator(t *testing.T) {
+	t.Cleanup(func() { runOutput = "" })
+	home := filepath.Join(t.TempDir(), "project")
+	sep := string(filepath.Separator)
+	cases := map[string]string{
+		"":                       "",
+		"release.epack":          filepath.Join(home, "release.epack"),
+		"packs" + sep:            filepath.Join(home, "packs") + sep,
+		"out" + sep + "x":        filepath.Join(home, "out", "x"),
+		home + sep + "abs" + sep: home + sep + "abs" + sep,
+	}
+	for in, want := range cases {
+		runOutput = in
+		if got := packPath(home); got != want {
+			t.Errorf("packPath with -o %q = %q, want %q", in, got, want)
 		}
 	}
 }

@@ -72,7 +72,9 @@ type Options struct {
 	// Remote is the remote to push to. Empty picks the only configured one;
 	// a project with none skips the push.
 	Remote string
-	// PackPath is where the pack is built. Empty means DefaultPackName in WorkDir.
+	// PackPath is where the pack is built. Empty means DefaultPackName in
+	// WorkDir; a folder, or a path ending in a separator, gets a timestamped
+	// pack inside it.
 	PackPath string
 	// AllowUnpinned permits adapters and components missing from the lock.
 	AllowUnpinned bool
@@ -134,7 +136,9 @@ type Options struct {
 type Result struct {
 	// RunID names this run in the progress events it sent, the release it
 	// pushed, and the failure it reported.
-	RunID           string
+	RunID string
+	// PackPath is the pack the run built once collection has written it,
+	// which is a file inside Options.PackPath when that names a folder.
 	PackPath        string
 	Remote          string
 	LockedNow       bool
@@ -502,6 +506,9 @@ func collect(ctx context.Context, cfg *config.JobConfig, opts Options, result *R
 		RunID:            result.RunID,
 	})
 	result.Collect = collected
+	if err == nil {
+		result.PackPath = collected.PackPath
+	}
 	return err
 }
 
@@ -565,7 +572,7 @@ func runTools(ctx context.Context, cfg *config.JobConfig, opts Options, result *
 	for i, name := range names {
 		opts.OnStep(fmt.Sprintf("Running %s", name), true)
 		opts.progress.step(StageTools, name, i+1, len(names), ProgressStarted, "")
-		flags := dispatch.WrapperFlags{PackPath: opts.PackPath, InsecureAllowUnpinned: opts.AllowUnpinned, Getenv: result.getenv}
+		flags := dispatch.WrapperFlags{PackPath: result.PackPath, InsecureAllowUnpinned: opts.AllowUnpinned, Getenv: result.getenv}
 		if err := dispatch.ToolWithFlags(ctx, opts.ToolOutput, name, nil, flags); err != nil {
 			opts.progress.step(StageTools, name, i+1, len(names), ProgressFailed, progressNote(err.Error()))
 			return fmt.Errorf("tool %s: %w", name, err)
@@ -582,7 +589,7 @@ func signPack(ctx context.Context, opts Options, result *Result) error {
 	if err != nil {
 		return fmt.Errorf("creating signer: %w", err)
 	}
-	if err := sign.SignPackFile(ctx, opts.PackPath, signer); err != nil {
+	if err := sign.SignPackFile(ctx, result.PackPath, signer); err != nil {
 		return err
 	}
 	result.Signed = true
@@ -592,7 +599,7 @@ func signPack(ctx context.Context, opts Options, result *Result) error {
 func pushPack(ctx context.Context, opts Options, result *Result) error {
 	pushOpts := push.Options{
 		Remote:               result.Remote,
-		PackPath:             opts.PackPath,
+		PackPath:             result.PackPath,
 		NonInteractive:       opts.NonInteractive,
 		Stderr:               opts.Stderr,
 		OnStep:               opts.OnStep,

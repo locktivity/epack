@@ -131,7 +131,7 @@ func runCollect(cmd *cobra.Command, args []string) error {
 	duration := time.Since(startTime)
 
 	// Print progress regardless of error
-	printCollectProgress(out, result, collectFrozen)
+	printCollectProgress(out, result, collectFrozen, err)
 
 	if err != nil {
 		return handleCollectorError(err)
@@ -152,7 +152,7 @@ func progressPrinter(out *output.Writer) func(format string, args ...interface{}
 }
 
 // printCollectProgress prints the progress information from collection.
-func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowResult, frozen bool) {
+func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowResult, frozen bool, runErr error) {
 	if result == nil {
 		return
 	}
@@ -183,7 +183,7 @@ func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowR
 		}
 	}
 
-	printCollectorResults(out, result.CollectorResults)
+	printCollectorResults(out, result.CollectorResults, runErr)
 
 	// Remind user to commit lockfile if it was updated
 	if result.LockfileUpdated {
@@ -194,16 +194,17 @@ func printCollectProgress(out *output.Writer, result *collector.CollectWorkflowR
 // printCollectorResults prints how each collector's run ended. For a run
 // whose collect config key lists a kind it never wrote, it adds a warning,
 // since that kind is usually a typo or one the collector does not write.
-func printCollectorResults(out *output.Writer, results []collector.RunResult) {
+// runErr is the run's error, which epack prints last.
+func printCollectorResults(out *output.Writer, results []collector.RunResult, runErr error) {
 	write := progressPrinter(out)
 	for _, r := range results {
 		if !r.Success {
-			write("  FAILED %s: %v\n", r.Collector, r.Error)
+			write("  FAILED %s: %s\n", r.Collector, collector.FailureLine(r.Error, runErr))
 			continue
 		}
 		write("  collected %s\n", r.Collector)
-		for _, kind := range collector.UnmatchedKinds(r) {
-			write("    warning: collect lists %s, which %s never wrote\n", kind, r.Collector)
+		for _, line := range collector.UnmatchedKindWarnings(r) {
+			write("    %s\n", output.Printable(line))
 		}
 	}
 }

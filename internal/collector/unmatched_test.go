@@ -26,3 +26,19 @@ func TestUnmatchedKindsReadsTheResult(t *testing.T) {
 		}
 	}
 }
+
+func TestUnmatchedKindWarningsNamesTheKindAndTheCollector(t *testing.T) {
+	output := []byte(`{"type":"epack_result","protocol_version":1,"artifacts":[
+{"schema":"evidencepack/collector-result@v1","data":{"collect":{"listed":["cloud-postur","tls"],"unmatched":["cloud-postur","tls"]}}}]}`)
+	got := UnmatchedKindWarnings(RunResult{Collector: "gamma", Success: true, Output: output})
+	want := []string{
+		"warning: collect lists cloud-postur, which gamma never wrote",
+		"warning: collect lists tls, which gamma never wrote",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("UnmatchedKindWarnings = %q, want %q", got, want)
+	}
+	if got := UnmatchedKindWarnings(RunResult{Collector: "gamma", Success: false, Output: output}); got != nil {
+		t.Errorf("UnmatchedKindWarnings for a failed run = %q, want none", got)
+	}
+}

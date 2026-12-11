@@ -292,6 +292,18 @@ func TestResolveOutputPath(t *testing.T) {
 			wantDir:      "/nonexistent/dir",
 			wantFilename: false,
 		},
+		{
+			name:         "missing folder with a trailing separator generates filename inside",
+			path:         filepath.Join(tempDir, "packs") + string(filepath.Separator),
+			wantDir:      filepath.Join(tempDir, "packs"),
+			wantFilename: true,
+		},
+		{
+			name:         "relative folder with a trailing slash generates filename inside",
+			path:         "packs/",
+			wantDir:      "packs",
+			wantFilename: true,
+		},
 	}
 
 	for _, tt := range tests {

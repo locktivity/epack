@@ -70,8 +70,8 @@ Examples:
 	cmd.Flags().StringVar(&surfaceConfig, "surface", surface.DefaultConfigFile, "the verdicts file, relative to the module root")
 	cmd.Flags().StringVar(&surfaceRecordings, "recordings", surface.DefaultRecordingsDir, "the recordings directory, relative to the module root")
 	cmd.Flags().StringVar(&surfaceDocs, "docs", "docs/overview.md", "the overview whose Not Collected section is rendered, relative to the module root")
-	cmd.Flags().BoolVar(&surfaceCheck, "check", false, "fail on a missing or stale verdict or a stale Not Collected section, without writing")
-	cmd.Flags().BoolVar(&surfaceWrite, "write", false, "write the Not Collected section into the overview")
+	cmd.Flags().BoolVar(&surfaceCheck, "check", false, "fail on a missing or stale verdict, or a stale Not Collected section or coverage reference, without writing")
+	cmd.Flags().BoolVar(&surfaceWrite, "write", false, "write the Not Collected section into the overview, and the coverage reference")
 	cmd.Flags().BoolVarP(&surfaceVerbose, "verbose", "v", false, "list every exercised operation and every verdict")
 	return cmd
 }
@@ -113,11 +113,15 @@ func runSurface(cmd *cobra.Command, args []string) error {
 						return err
 					}
 				}
-				fetched, err := surface.Fetch(cmd.Context(), ref, cacheDir, nil)
+				fetched, downloaded, err := surface.Fetch(cmd.Context(), ref, cacheDir, nil)
 				if err != nil {
 					return err
 				}
-				out.Verbose("Fetched %s to %s", ref.Label(), fetched)
+				if downloaded {
+					out.Verbose("Fetched %s to %s\n", ref.Label(), fetched)
+				} else {
+					out.Verbose("Using the cached %s at %s\n", ref.Label(), fetched)
+				}
 				specPaths = append(specPaths, fetched)
 			default:
 				return fmt.Errorf("pass --spec for %s, or give it a file or url in %s", ref.Label(), surfaceConfig)
@@ -163,11 +167,11 @@ func runSurface(cmd *cobra.Command, args []string) error {
 	out.Section("API description")
 	out.KeyValue("Operations", fmt.Sprintf("%d, %d in scope, %d deprecated", report.SpecOperations, report.InScope, report.Deprecated))
 	for _, part := range spec.Parts {
-		out.KeyValue("  "+part.Name, fmt.Sprintf("%d operations", len(part.Operations)))
+		out.KeyValue("  "+part.Name, countOf(len(part.Operations), "operation"))
 	}
-	out.KeyValue("Recorded requests", fmt.Sprintf("%d, from %d collector operations", len(calls), countOperations(calls)))
+	out.KeyValue("Recorded requests", fmt.Sprintf("%d, from %s", len(calls), countOf(countOperations(calls), "collector operation")))
 
-	out.Section(fmt.Sprintf("Exercised: %d operations", len(report.Exercised)))
+	out.Section("Exercised: " + countOf(len(report.Exercised), "operation"))
 	if surfaceVerbose {
 		for _, e := range report.Exercised {
 			out.Print("  %-48s %s %s  %s\n", e.Op.Key(), e.Op.Method, e.Op.Path, p.Dim(e.CollectorNames()))
@@ -186,22 +190,22 @@ func runSurface(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	out.Section(fmt.Sprintf("Not collected: %d operations in %d items", len(report.NotCollected), len(cfg.NotCollected)))
+	out.Section(fmt.Sprintf("Not collected: %s in %s", countOf(len(report.NotCollected), "operation"), countOf(len(cfg.NotCollected), "item")))
 	if surfaceVerbose {
 		printVerdicts(out, report.NotCollected)
 	}
-	out.Section(fmt.Sprintf("Irrelevant: %d operations in %d items", len(report.Irrelevant), len(cfg.Irrelevant)))
+	out.Section(fmt.Sprintf("Irrelevant: %s in %s", countOf(len(report.Irrelevant), "operation"), countOf(len(cfg.Irrelevant), "item")))
 	if surfaceVerbose {
 		printVerdicts(out, report.Irrelevant)
 	}
 	if len(report.Reads) > 0 {
-		out.Section(fmt.Sprintf("Read, but no recording holds the call: %d operations", len(report.Reads)))
+		out.Section("Read, but no recording holds the call: " + countOf(len(report.Reads), "operation"))
 		for _, g := range report.Reads {
 			out.Print("  %s %-48s %s %s  %s\n", p.Yellow("~"), g.Op.Key(), g.Op.Method, g.Op.Path, p.Dim(g.Read.Collector+": when "+g.Read.When))
 		}
 	}
 	if len(report.Unverdicted) > 0 {
-		out.Section(fmt.Sprintf("No verdict: %d operations", len(report.Unverdicted)))
+		out.Section("No verdict: " + countOf(len(report.Unverdicted), "operation"))
 		for _, op := range report.Unverdicted {
 			out.Print("  %s %-48s %s %s  %s\n", p.Yellow("?"), op.Key(), op.Method, op.Path, p.Dim(strings.Join(op.Tags, ", ")+"  "+op.Summary))
 		}
@@ -257,7 +261,7 @@ func runSurface(cmd *cobra.Command, args []string) error {
 			out.Print("  %s %s\n", p.Red("✗"), problem)
 		}
 		if surfaceCheck {
-			return fmt.Errorf("the surface check found %d problems", len(report.Problems))
+			return fmt.Errorf("the surface check found %s", countOf(len(report.Problems), "problem"))
 		}
 		return nil
 	}
@@ -283,6 +287,11 @@ func modulePath(root string) string {
 		}
 	}
 	return ""
+}
+
+// countOf is n followed by word, in the plural unless n is 1.
+func countOf(n int, word string) string {
+	return fmt.Sprintf("%d %s", n, surface.Plural(n, word))
 }
 
 func countOperations(calls []surface.Call) int {

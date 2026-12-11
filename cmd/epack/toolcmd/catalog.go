@@ -203,9 +203,9 @@ func outputCatalogSearchTable(cmd *cobra.Command, query string, results []catalo
 
 	// Header
 	if query == "" {
-		_, _ = fmt.Fprintf(out, "Found %d tools in catalog:\n\n", len(results))
+		_, _ = fmt.Fprintf(out, "Found %d %s in catalog:\n\n", len(results), catalogToolNoun(len(results)))
 	} else {
-		_, _ = fmt.Fprintf(out, "Found %d tools matching %q:\n\n", len(results), query)
+		_, _ = fmt.Fprintf(out, "Found %d %s matching %q:\n\n", len(results), catalogToolNoun(len(results)), query)
 	}
 
 	_, _ = fmt.Fprintf(out, "%-20s %-15s %-10s %s\n", "NAME", "PUBLISHER", "LATEST", "DESCRIPTION")
@@ -230,6 +230,13 @@ func outputCatalogSearchTable(cmd *cobra.Command, query string, results []catalo
 	}
 
 	return nil
+}
+
+func catalogToolNoun(n int) string {
+	if n == 1 {
+		return "tool"
+	}
+	return "tools"
 }
 
 func matchTypeName(mt catalog.MatchType) string {
@@ -273,7 +280,7 @@ func runCatalogRefresh(cmd *cobra.Command, catalogURL string, jsonOutput bool, i
 	cachedMeta := catalog.GetCachedMeta()
 
 	opts := catalog.FetchOptions{
-		URL:                  catalogURL,
+		URL:               catalogURL,
 		InsecureAllowHTTP: insecureAllowHTTP,
 	}
 	if cachedMeta != nil {
@@ -323,9 +330,9 @@ func runCatalogRefresh(cmd *cobra.Command, catalogURL string, jsonOutput bool, i
 	// Human output
 	switch result.Status {
 	case catalog.MetaStatusOK:
-		_, _ = fmt.Fprintf(out, " updated (%d tools)\n", output.ToolCount)
+		_, _ = fmt.Fprintf(out, " updated (%d %s)\n", output.ToolCount, catalogToolNoun(output.ToolCount))
 	case catalog.MetaStatusNotModified:
-		_, _ = fmt.Fprintf(out, " not modified (%d tools cached)\n", output.ToolCount)
+		_, _ = fmt.Fprintf(out, " not modified (%d %s cached)\n", output.ToolCount, catalogToolNoun(output.ToolCount))
 	case catalog.MetaStatusError:
 		_, _ = fmt.Fprintf(out, " error: %s\n", output.Error)
 		return fmt.Errorf("catalog refresh failed: %s", output.Error)

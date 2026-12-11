@@ -18,6 +18,7 @@ import (
 	"github.com/locktivity/epack/internal/broker"
 	"github.com/locktivity/epack/internal/cli/output"
 	"github.com/locktivity/epack/internal/cmdutil"
+	"github.com/locktivity/epack/internal/collector"
 	"github.com/locktivity/epack/internal/component/lockfile"
 	"github.com/locktivity/epack/internal/componenttypes"
 	"github.com/locktivity/epack/internal/exitcode"
@@ -83,7 +84,7 @@ Examples:
 	}
 
 	cmd.Flags().StringVar(&runRemote, "remote", "", "with a name, the remote to fetch it from (default: the last one you signed in to); otherwise the remote to push to (default: the only one configured)")
-	cmd.Flags().StringVarP(&runOutput, "output", "o", "", "pack file to build (default: evidence.epack in the project)")
+	cmd.Flags().StringVarP(&runOutput, "output", "o", "", "pack file to build, or a folder to build it in (default: evidence.epack in the project)")
 	cmd.Flags().StringVar(&runKey, "key", "", "sign with a private key (PEM) instead of keyless signing")
 	cmd.Flags().BoolVar(&runBrowser, "browser", false, "sign in your browser even with --yes, in CI, or when this machine has a key from 'epack key create'")
 	cmd.Flags().StringVar(&runOIDCToken, "oidc-token", "", "OIDC token for keyless signing (or EPACK_OIDC_TOKEN env)")
@@ -155,13 +156,13 @@ func runRun(cmd *cobra.Command, args []string) error {
 	result, err := runWorkflow(ctx, opts)
 	if err != nil {
 		ui.fail()
-		printCollectors(out, result)
+		printCollectors(out, result, err)
 		if result != nil && result.FailureReported {
 			out.Error("Reported the failure to %s\n", result.Remote)
 		}
 		return cmdutil.HandleError(err)
 	}
-	printCollectors(out, result)
+	printCollectors(out, result, nil)
 	return printRunResult(out, result, time.Since(startedAt))
 }
 
@@ -468,14 +469,17 @@ func missingError(cfg remote.ConfigPullResult, missing []runflow.MissingRequirem
 	return &epackerrors.Error{Code: epackerrors.InvalidInput, Exit: exitcode.General, Message: message, Hint: hint}
 }
 
+// packPath keeps a trailing separator, which tells collection the output
+// is a folder to build the pack in even before the folder exists.
 func packPath(workDir string) string {
-	if runOutput == "" {
-		return ""
-	}
-	if filepath.IsAbs(runOutput) {
+	if runOutput == "" || filepath.IsAbs(runOutput) {
 		return runOutput
 	}
-	return filepath.Join(workDir, runOutput)
+	path := filepath.Join(workDir, runOutput)
+	if os.IsPathSeparator(runOutput[len(runOutput)-1]) {
+		path += string(filepath.Separator)
+	}
+	return path
 }
 
 // signOptions signs keyless in the browser only when nothing else can sign
@@ -525,15 +529,18 @@ func hasAmbientGitHubActionsOIDC() bool {
 		strings.TrimSpace(os.Getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN")) != ""
 }
 
-func printCollectors(out *output.Writer, result *runflow.Result) {
+func printCollectors(out *output.Writer, result *runflow.Result, runErr error) {
 	if result == nil || result.Collect == nil || out.IsJSON() {
 		return
 	}
 	for _, r := range result.Collect.CollectorResults {
 		if r.Success {
 			out.Print("  collected %s\n", r.Collector)
+			for _, line := range collector.UnmatchedKindWarnings(r) {
+				out.Print("    %s\n", output.Printable(line))
+			}
 		} else {
-			out.Print("  FAILED %s: %s\n", r.Collector, output.Printable(redact.Error(fmt.Sprint(r.Error))))
+			out.Print("  FAILED %s: %s\n", r.Collector, output.Printable(redact.Error(collector.FailureLine(r.Error, runErr))))
 		}
 	}
 }
