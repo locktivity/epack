@@ -7,8 +7,10 @@ import (
 	"crypto"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -146,22 +148,29 @@ type keyTarget struct {
 }
 
 // resolveKeyTarget picks the remote (the argument, the project's only
-// remote, or the one last signed in to) and the configuration (--for, or
-// the folder's own).
-func resolveKeyTarget(args []string) (keyTarget, error) {
+// remote, or the one last signed in to; a project with several remotes
+// needs the argument) and the configuration (--for, or the folder's own).
+// command is the key subcommand, for the hints.
+func resolveKeyTarget(command string, args []string) (keyTarget, error) {
 	remoteName := ""
 	if len(args) > 0 {
 		remoteName = strings.TrimSpace(args[0])
 	}
 	projectRoot, cfg := currentProject()
 	if remoteName == "" && cfg != nil {
-		remoteName, _ = runflow.ResolveRemote(cfg, "")
+		var err error
+		if remoteName, err = runflow.ResolveRemote(cfg, ""); err != nil {
+			// ResolveRemote's hint names --remote, which key commands take
+			// as an argument instead.
+			names := slices.Sorted(maps.Keys(cfg.Remotes))
+			return keyTarget{}, exitError("config names several remotes (%s); say which, as in: epack key %s %s", strings.Join(names, ", "), command, names[0])
+		}
 	}
 	if remoteName == "" {
 		remoteName, _ = userconfig.DefaultRemote()
 	}
 	if remoteName == "" {
-		return keyTarget{}, exitError("say which remote, as in: epack key create locktivity")
+		return keyTarget{}, exitError("say which remote, as in: epack key %s locktivity", command)
 	}
 	target := keyTarget{remoteName: remoteName, config: strings.TrimSpace(keyFor), label: strings.TrimSpace(keyFor)}
 	if target.config == "" && projectRoot != "" {
@@ -313,9 +322,9 @@ func (r *keyRegistration) approve(ctx context.Context, out *output.Writer, targe
 func runKeyCreate(cmd *cobra.Command, args []string) error {
 	out := getOutput(cmd)
 	ctx := cmdContext(cmd)
-	ui := newCommandUI(out, "", "", "Registration failed")
+	ui := newCommandUI(out, "", "")
 
-	target, err := resolveKeyTarget(args)
+	target, err := resolveKeyTarget(cmd.Name(), args)
 	if err != nil {
 		return err
 	}
@@ -432,9 +441,9 @@ func printUnregisteredKey(out *output.Writer, target keyTarget, publicPEM, reaso
 func runKeyList(cmd *cobra.Command, args []string) error {
 	out := getOutput(cmd)
 	ctx := cmdContext(cmd)
-	ui := newCommandUI(out, "", "", "Listing failed")
+	ui := newCommandUI(out, "", "")
 
-	target, err := resolveKeyTarget(args)
+	target, err := resolveKeyTarget(cmd.Name(), args)
 	if err != nil {
 		return err
 	}
@@ -498,9 +507,9 @@ func listKeys(ctx context.Context, ui *commandUI, target keyTarget) ([]remote.Si
 func runKeyRotate(cmd *cobra.Command, args []string) error {
 	out := getOutput(cmd)
 	ctx := cmdContext(cmd)
-	ui := newCommandUI(out, "", "", "Rotation failed")
+	ui := newCommandUI(out, "", "")
 
-	target, err := resolveKeyTarget(args)
+	target, err := resolveKeyTarget(cmd.Name(), args)
 	if err != nil {
 		return err
 	}

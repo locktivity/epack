@@ -3,6 +3,7 @@
 package remotecmd
 
 import (
+	stderrors "errors"
 	"fmt"
 	"io"
 	"os"
@@ -20,6 +21,10 @@ import (
 	"github.com/locktivity/epack/internal/securitypolicy"
 	"github.com/spf13/cobra"
 )
+
+// ExitVerificationFailed is the exit code for a pulled pack that fails its
+// digest or integrity check.
+const ExitVerificationFailed = 2
 
 var (
 	pullEnv                   string
@@ -141,7 +146,7 @@ func runPull(cmd *cobra.Command, args []string) error {
 	}
 
 	startTime := time.Now()
-	ui := newCommandUI(out, "Downloading", "Download failed", "Pull failed")
+	ui := newCommandUI(out, "Downloading", "Download failed")
 
 	opts := pull.Options{
 		Secure: struct{ Frozen bool }{
@@ -168,6 +173,9 @@ func runPull(cmd *cobra.Command, args []string) error {
 	result, err := pull.Pull(ctx, opts)
 	if err != nil {
 		ui.fail()
+		if stderrors.Is(err, pull.ErrVerification) {
+			return exitErrorWithCode(ExitVerificationFailed, "pull failed: %v", err)
+		}
 		return exitError("pull failed: %v", err)
 	}
 
@@ -391,17 +399,9 @@ func runPullDryRun(remoteName string, ref remote.PackRef, out *output.Writer) er
 
 // runPullDetached spawns a background pull process and returns immediately.
 func runPullDetached(cmd *cobra.Command, args []string, out *output.Writer) error {
-	// Build flags for detached execution (without --detach to avoid infinite loop)
-	flags := detach.BuildPullFlags(
-		pullEnv,
-		pullWorkspace,
-		pullOutput,
-		pullDigest,
-		pullReleaseID,
-		pullVersion,
-		pullForce,
-		pullVerify,
-	)
+	// The background pull gets the flags given here, plus --ci since nobody
+	// is there to watch a spinner.
+	flags := append(detach.ForwardFlags(cmd.Flags()), "--ci")
 
 	// Spawn background process
 	result, err := detach.Spawn(detach.Options{

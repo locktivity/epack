@@ -94,9 +94,9 @@ func (m *Manager) Complete(id string, exitCode int, result map[string]interface{
 	return m.store.Save(job)
 }
 
-// Fail marks a job as failed with an error message.
+// Fail marks a job as failed with its exit code and an error message.
 // Fail is safe for concurrent use.
-func (m *Manager) Fail(id string, errMsg string) error {
+func (m *Manager) Fail(id string, exitCode int, errMsg string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -109,10 +109,54 @@ func (m *Manager) Fail(id string, errMsg string) error {
 	job.CompletedAt = &now
 	job.Status = StatusFailed
 	job.Error = errMsg
-	exitCode := 1
 	job.ExitCode = &exitCode
 
 	return m.store.Save(job)
+}
+
+// SetPID records the process running a job, unless the job has already
+// finished.
+func (m *Manager) SetPID(id string, pid int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	job, err := m.store.Load(id)
+	if err != nil {
+		return err
+	}
+	if job.Status != StatusRunning {
+		return nil
+	}
+	job.PID = pid
+	return m.store.Save(job)
+}
+
+// FailExited marks running jobs whose process no longer exists as failed.
+// A detached run records its own result as it exits, so such a job was
+// killed or crashed before it could.
+func (m *Manager) FailExited() error {
+	running, err := m.store.List(StatusRunning)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, job := range running {
+		if job.PID <= 0 || processRunning(job.PID) {
+			continue
+		}
+		// Load again: the process may have recorded its result just before it exited.
+		current, err := m.store.Load(job.ID)
+		if err != nil || current.Status != StatusRunning {
+			continue
+		}
+		current.Status = StatusFailed
+		current.Error = "process exited without recording a result"
+		if err := m.store.Save(current); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Clean removes old completed/failed job files older than the given duration.
@@ -131,4 +175,39 @@ func (m *Manager) CreateLogFile(jobID string) (*os.File, error) {
 // GenerateID generates a unique job ID.
 func GenerateID() string {
 	return fmt.Sprintf("job_%s_%d", time.Now().Format("20060102_150405"), os.Getpid())
+}
+
+// Environment variables that tell a detached run which job record is its
+// own, so it can record how it ended.
+const (
+	JobIDEnv   = "EPACK_JOB_ID"
+	JobsDirEnv = "EPACK_JOBS_DIR"
+)
+
+// detachedJob is the job record this process finishes, as
+// ClaimDetachedJob found it.
+var detachedJob struct{ id, dir string }
+
+// ClaimDetachedJob takes the job record this process finishes from the
+// environment and removes the variables, so an epack that a hook, a tool, or
+// a remote adapter starts cannot record its own exit as the job's result.
+// Call it once at startup, before anything starts a process.
+func ClaimDetachedJob() {
+	detachedJob.id, detachedJob.dir = os.Getenv(JobIDEnv), os.Getenv(JobsDirEnv)
+	_ = os.Unsetenv(JobIDEnv)
+	_ = os.Unsetenv(JobsDirEnv)
+}
+
+// RecordExit records how this process ended in the job record
+// ClaimDetachedJob took, and does nothing when this is not a detached job.
+func RecordExit(exitCode int, errMsg string) error {
+	id, dir := detachedJob.id, detachedJob.dir
+	if id == "" || dir == "" {
+		return nil
+	}
+	mgr := NewManager(dir)
+	if exitCode == 0 {
+		return mgr.Complete(id, 0, nil)
+	}
+	return mgr.Fail(id, exitCode, errMsg)
 }
