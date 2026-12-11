@@ -344,9 +344,10 @@ jobs:
   # output at the latest release.
   tested:
     needs: [test, lint, build, conformance, trace-map, surface, govulncheck]
-    # prior is skipped off a tag, and a skip up the needs chain would skip
-    # this job too, so it checks its own needs instead.
-    if: ${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'skipped') && !contains(needs.*.result, 'cancelled') }}
+    # prior is skipped off a tag, and GitHub skips a job when a job up its
+    # needs chain was skipped, even under !cancelled(), so this job runs
+    # under always() and checks its own needs instead.
+    if: ${{ always() && !startsWith(github.ref, 'refs/tags/') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'skipped') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
