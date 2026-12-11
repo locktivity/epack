@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ENHANCEMENTS
+
+- `collector-ci.yaml`'s evidence diff no longer runs a collector's tests
+  twice. On a pull request the `test` job writes and uploads the scenarios'
+  evidence, a new `evidence-base` job runs the newest release's beside the
+  tests, and `evidence-diff` compares the two once both finish
+
 ## [0.14.3] - 2026-12-10
 
 ### UPGRADE NOTES
