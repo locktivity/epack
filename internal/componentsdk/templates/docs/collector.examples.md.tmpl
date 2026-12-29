@@ -18,14 +18,14 @@ collectors:
     source: {{.Repository}}@^0.1
     config:
       organization: your-org
-      level: internal
+      level: audit
     secrets:
       - {{.TokenEnv}}
 ```
 
 ## Example Output
 
-At the `internal` level, `artifacts/{{.Name}}.details.json` holds:
+At the `audit` level, `artifacts/{{.Name}}.details.json` holds:
 
 ```json
 {

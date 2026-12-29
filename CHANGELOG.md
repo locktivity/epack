@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice. On a pull request the `test` job writes and uploads the scenarios'
   evidence, a new `evidence-base` job runs the newest release's beside the
   tests, and `evidence-diff` compares the two once both finish
+- Each collection level is defined by the question it answers. `trust`: are
+  controls operating effectively? `audit`: can a reviewer independently verify
+  the controls? `internal`: can someone investigate and remediate issues? A
+  scaffolded collector lists each user, and writes the organization's ID, from
+  `audit`
 
 ## [0.14.3] - 2026-12-10
 

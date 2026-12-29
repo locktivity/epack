@@ -43,7 +43,8 @@ type CollectorManifest struct {
 }
 
 // LevelReference describes one collection level in CollectorSpec.Levels.
-// Question is the question the level is for, such as "Do they pass?".
+// Question is the question the level is for, such as "Are controls
+// operating effectively?".
 // Summary is one or two sentences on what the level's output contains.
 // Access lists the permissions, scopes, or roles the level needs in
 // addition to the level below it, so trust lists everything a trust run

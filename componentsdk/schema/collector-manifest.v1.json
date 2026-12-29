@@ -61,7 +61,7 @@
       "required": ["question", "summary", "access"],
       "additionalProperties": false,
       "properties": {
-        "question": { "type": "string", "minLength": 1, "description": "The question the level is for, such as \"Do they pass?\"." },
+        "question": { "type": "string", "minLength": 1, "description": "The question the level is for, such as \"Are controls operating effectively?\"." },
         "summary": { "type": "string", "minLength": 1, "description": "One or two sentences on what the level's output contains." },
         "access": {
           "type": "array",
