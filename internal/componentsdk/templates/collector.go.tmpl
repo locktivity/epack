@@ -24,7 +24,8 @@ type Output struct {
 
 // Organization describes the organization the collector signed in to.
 type Organization struct {
-	ID          string `json:"id"`
+	// ID is written from the audit level.
+	ID          string `json:"id,omitempty"`
 	Name        string `json:"name"`
 	MFARequired bool   `json:"mfa_required"`
 }
@@ -37,7 +38,7 @@ type Users struct {
 	// that 100 means every user, is also null when there are no users.
 	MFAEnabledCount *int `json:"mfa_enabled_count"`
 	MFAEnabledPct   *int `json:"mfa_enabled_pct"`
-	// Inventory lists every user at the internal level.
+	// Inventory lists every user at the audit level.
 	Inventory []User `json:"inventory,omitzero"`
 }
 
@@ -67,7 +68,10 @@ func collect(ctx componentsdk.CollectorContext, client *{{.VendorPackage}}.Clien
 	out := &Output{
 		SchemaVersion: SchemaVersion,
 		CollectedAt:   componentsdk.Now(ctx).UTC().Format(time.RFC3339),
-		Organization:  Organization{ID: org.ID, Name: org.Name, MFARequired: *org.MFARequired},
+		Organization:  Organization{Name: org.Name, MFARequired: *org.MFARequired},
+	}
+	if ctx.Level().AtLeast(componentsdk.LevelAudit) {
+		out.Organization.ID = org.ID
 	}
 	gaps := gapLog{rec: rec}
 
@@ -86,7 +90,7 @@ func collect(ctx componentsdk.CollectorContext, client *{{.VendorPackage}}.Clien
 // factors cannot be read has mfa_enabled left out, and so do the rollups
 // over every user.
 func readUsers(ctx componentsdk.CollectorContext, client *{{.VendorPackage}}.Client, gaps gapLog, users []{{.VendorPackage}}.User) *Users {
-	inventory := ctx.Level().AtLeast(componentsdk.LevelInternal)
+	inventory := ctx.Level().AtLeast(componentsdk.LevelAudit)
 	rows := make([]User, len(users))
 	enabled, unmeasured := 0, 0
 	var firstErr error

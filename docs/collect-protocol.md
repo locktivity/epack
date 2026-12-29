@@ -198,11 +198,13 @@ collectors:
 
 The `level` value is one of three strings:
 
-| Level | Meaning |
-|-------|---------|
-| `trust` | Pass/fail posture only. The minimum a collector needs to answer "do they pass?" |
-| `audit` | Adds per-resource breakdowns, policy details, and alert counts. Enough for an auditor to answer "where is the gap?" |
-| `internal` | Adds raw inventory (user lists, group rosters, audit-log slices). Enough for an investigator to answer "who or what specifically?" |
+| Level | Question it answers | What it holds |
+|-------|---------------------|---------------|
+| `trust` | Are controls operating effectively? | Settings, percentages, and aggregate posture. |
+| `audit` | Can a reviewer independently verify the controls? | Adds identifiable inventories, assignments, configurations, and relationships: each person and the roles they hold, each group's members, and each resource with its settings. |
+| `internal` | Can someone investigate and remediate issues? | Adds individual activity, raw events, and investigative details, such as sign-in times, log events, and the contents of a finding. |
+
+A field belongs at the lowest level whose question needs it. A person who holds access is named at `audit`. A person named only because of something they did, such as the actor in a log event, is named at `internal`.
 
 Levels are **cumulative**: `audit` is a strict superset of `trust`, and `internal` is a strict superset of `audit`. No level removes a field that a lower level included.
 
@@ -222,10 +224,10 @@ Collectors built on `componentsdk` read the level with the typed helper:
 ```go
 level := ctx.Level()
 if level.AtLeast(componentsdk.LevelAudit) {
-    // gate audit-only field collection
+    // people, roles, resources, and settings a reviewer checks
 }
 if level.AtLeast(componentsdk.LevelInternal) {
-    // gate internal-only field collection
+    // individual activity and raw events an investigator reads
 }
 ```
 
@@ -237,7 +239,7 @@ A collector's schema can set `x-epack-level` at its root to mark the whole artif
 
 ### Identifiers
 
-A trust artifact never holds an identifier of the company's own accounts or resources. Account, subscription, tenant, customer, organization, and workspace IDs, ARNs, and the hosts of private services sit at `audit` or above. That covers the data, diagnostics text, and warnings alike. Names the company publishes stay at every level: the domains and endpoints it serves, such as TLS endpoints, email domains, and MX hosts, and the name or domain of its organization. A trust diagnostic about one account names it by its configured label, or not at all.
+A trust artifact never holds an identifier of the company's own accounts or resources. Account, subscription, tenant, customer, organization, and workspace IDs, ARNs, and the hosts of private services sit at `audit` or above. That covers the data, diagnostics text, and warnings alike. People's names and email addresses sit there too. Names the company publishes stay at every level: the domains and endpoints it serves, such as TLS endpoints, email domains, and MX hosts, and the name or domain of its organization. A trust diagnostic about one account names it by its configured label, or not at all.
 
 A field the schema marks `audit` can stay in its object's `required` list. The SDK's schema check skips a required property whose level is above the run's, set on the property or on a value that holds it, since the level leaves it out. Gate the field in code as well, with `level.AtLeast(componentsdk.LevelAudit)`, so a trust run never writes it. The SDK would otherwise leave it out and report a levels finding.
 
@@ -708,9 +710,9 @@ A collector built on the SDK prints its manifest when it is run with `--describe
 
 ```json
 {
-  "trust": {"question": "Do they pass?", "summary": "Organization-wide settings and counts, with no user names.", "access": ["okta.users.read", "okta.policies.read"]},
-  "audit": {"question": "Where is the gap?", "summary": "Adds a row per user, app, and policy.", "access": ["okta.logs.read"]},
-  "internal": {"question": "Who or what specifically?", "summary": "Adds each user's factors and sign-in times.", "access": []}
+  "trust": {"question": "Are controls operating effectively?", "summary": "Organization-wide settings and percentages, with no user names.", "access": ["okta.users.read", "okta.policies.read"]},
+  "audit": {"question": "Can a reviewer independently verify the controls?", "summary": "Adds a row per user, app, and policy, with each user's name, email address, and roles.", "access": ["okta.roles.read"]},
+  "internal": {"question": "Can someone investigate and remediate issues?", "summary": "Adds each user's sign-in times and the system log's events.", "access": ["okta.logs.read"]}
 }
 ```
 

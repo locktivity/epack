@@ -160,7 +160,15 @@ func Staging(ctx CollectorContext) (StagingContext, bool) {
 	return s, ok
 }
 
-// Level represents the depth of collection a collector should perform.
+// Level represents the depth of collection a collector should perform. Each
+// level answers one question:
+//
+//   - trust: are controls operating effectively? Settings, percentages, and
+//     aggregate posture.
+//   - audit: can a reviewer independently verify the controls? Identifiable
+//     inventories, assignments, configurations, and relationships.
+//   - internal: can someone investigate and remediate issues? Individual
+//     activity, raw events, and investigative details.
 //
 // Levels are cumulative: audit is a superset of trust, internal is a superset
 // of audit. Collectors gate optional field collection on AtLeast(LevelAudit) or

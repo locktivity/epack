@@ -18,10 +18,11 @@
     "organization": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "mfa_required"],
+      "required": ["name", "mfa_required"],
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "x-epack-level": "audit"
         },
         "name": {
           "type": "string"
@@ -83,7 +84,7 @@
         "inventory": {
           "type": "array",
           "description": "Every user.",
-          "x-epack-level": "internal",
+          "x-epack-level": "audit",
           "items": {
             "type": "object",
             "additionalProperties": false,
